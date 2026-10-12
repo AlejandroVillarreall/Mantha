@@ -1,0 +1,95 @@
+# Mantha — guía para Claude
+
+> "Mantha, la que escucha tus pedidos". Sistema de pedidos por WhatsApp con IA para restaurantes.
+
+- **Responder siempre en español** (mexicano).
+- La especificación completa está en `prompt-mantha.md`: léela antes de empezar una fase nueva.
+- Se trabaja **por fases**. Al terminar cada una: detenerse, explicar cómo probarla, esperar la confirmación del usuario,
+  y hacer commit + push a GitHub.
+
+## Producto
+- SaaS **multi-restaurante** desde el inicio: todo cuelga de un `Restaurante`. El nombre "Mantha" se usa en el proyecto
+  y en los textos del sistema; **Crunchi Sushi** (Culiacán) es solo el primer restaurante cargado en la base de datos.
+- Nada específico de un restaurante va fijo en el código (nombre, costo de envío, horario, mensaje de OlaClick…):
+  todo sale de la base de datos.
+
+## Stack
+- NestJS 11 + TypeScript estricto (`noUncheckedIndexedAccess` activado).
+- Prisma 6 + PostgreSQL en Supabase:
+  - `DATABASE_URL` = Transaction pooler, puerto 6543, con `?pgbouncer=true` (la usa la app).
+  - `DIRECT_URL` = Session pooler, puerto 5432 (la usan las migraciones).
+- Zod para validar variables de entorno (`src/config/env.ts`), el JSON del menú y, en la fase 2, los argumentos de las herramientas.
+- Fases siguientes: `@anthropic-ai/sdk` con el modelo `claude-haiku-5-5` y tool use; WhatsApp Cloud API (Graph API) **sin Twilio**;
+  `@nestjs/serve-static` para `/chat` y `/panel/:slug`; despliegue en Render (puerto desde `process.env.PORT`).
+
+## Reglas clave (de prompt-mantha.md)
+- **Claude NUNCA calcula precios ni inventa productos.** Solo decide qué herramienta llamar. El código busca los productos
+  con coincidencia aproximada, valida los extras y calcula subtotal, envío y total.
+- Herramientas: `mostrar_categorias`, `mostrar_productos`, `agregar_producto`, `quitar_producto`, `ver_carrito`,
+  `guardar_datos_cliente`, `confirmar_pedido`, `hablar_con_persona`.
+- Núcleo independiente del canal: `procesarMensaje(restauranteId, clienteId, mensaje)`. Lo usan igual el chat de prueba y WhatsApp.
+- Hay que preguntar **cada grupo de opciones obligatorio** antes de agregar un producto al carrito.
+- Extras: si el producto tiene extras permitidos, se ofrecen solo esos; si no, y es un rollo, todos los extras para rollos.
+- Envío: viene de `costo_envio_default` (es de $50) y "puede variar según tu zona". Se muestra como línea aparte.
+- Por ahora solo atiende la sucursal **Plaza Tec** (10:00–23:00, zona `America/Mazatlan`). Fuera de horario no toma pedidos.
+  Mientras haya una sola sucursal activa, no se pregunta sucursal.
+- El aviso a la flotilla de reparto se manda desde el panel con un enlace `wa.me/?text=` (no se usan grupos de WhatsApp desde la API).
+  El módulo de entregas debe quedar aislado.
+
+## Estructura actual
+```
+prisma/schema.prisma       Esquema completo (incluye tablas de fases 2–4)
+prisma/seed.ts             Seed idempotente desde menu-crunchi.json
+prisma/migrations/         Migración inicial (20261012000000_init)
+src/config/env.ts          Validación de variables de entorno
+src/prisma/                PrismaService global
+src/restaurantes/          GET /api/restaurantes, /api/restaurantes/:slug
+src/menu/                  GET /api/restaurantes/:slug/menu y /menu/por-confirmar
+src/common/                password.ts (scrypt), horario.ts ("10:00 am - 11:00 pm" → "10:00"/"23:00")
+```
+
+## Comandos
+```
+npm run start:dev          # app en http://localhost:3000
+npm run db:migrate:deploy  # aplicar migraciones
+npm run db:seed            # cargar/actualizar el menú (se puede repetir sin duplicar)
+npm run typecheck
+npm run build
+```
+Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate dev --name <nombre>`.
+
+## Estado
+
+### ✅ Fase 1 — terminada y probada con Supabase real (12/10/2026)
+- Proyecto NestJS, esquema Prisma y migración aplicada en Supabase (región us-west-2).
+- Seed: 1 restaurante, 3 sucursales (solo Plaza Tec activa), 17 categorías, 170 productos, 8 grupos de opciones
+  (24 opciones), 8 extras.
+- El seed es idempotente: hace upsert y lo que ya no está en el JSON se marca como inactivo (no se borra).
+- La contraseña del panel se guarda con hash scrypt y solo se pone al crear el restaurante (`PANEL_PASSWORD_INICIAL`).
+- Qué categorías son de rollos (`es_rollo`) está en `CATEGORIAS_ROLLO_POR_DEFECTO` en el seed, o se indica con
+  `"es_rollo"` en el JSON. El extra "Empanizado extra (rollos naturales)" solo aplica a la categoría Naturales.
+- Repositorio privado: https://github.com/AlejandroVillarreall/Mantha (rama `main`).
+
+### ⏭️ Siguiente: Fase 2 — núcleo con IA y chat de prueba en `/chat`
+- Requiere `ANTHROPIC_API_KEY` en `.env` (el usuario la pone; **nunca** pedirla ni pegarla en el chat).
+
+### Pendientes
+- **7 datos POR CONFIRMAR con el restaurante** (se ven en `/api/restaurantes/crunchi-sushi/menu/por-confirmar`):
+  - las opciones de proteína de los platillos salteados;
+  - el precio de los extras en las 5 promociones de rollos.
+- Aviso de Prisma: `package.json#prisma` (configuración del seed) quedará obsoleto en Prisma 7. Funciona en la 6.19; migrar a `prisma.config.ts` al actualizar.
+- Plan gratuito de Supabase: se pausa tras ~7 días sin actividad (se reactiva con "Restore project").
+
+## Problemas resueltos (no repetir)
+- **P1000 Authentication failed (Supabase):** al reemplazar `[YOUR-PASSWORD]` quedaron los corchetes `[ ]` en la contraseña.
+  ✅ Resuelto. El usuario debe ser `postgres.<ref-del-proyecto>`, sin corchetes.
+- **`Cannot find module dist/main`:** `incremental: true` + `deleteOutDir` dejaban un `.tsbuildinfo` que evitaba compilar.
+  ✅ Resuelto quitando `incremental` del tsconfig.
+- **`prepared statement "s0" already exists`:** pasa sin `pgbouncer=true` detrás de un pooler. Mantenerlo en `DATABASE_URL`.
+
+## Entorno del usuario (Windows)
+- El usuario de Windows se llama `´pc` y eso rompe algunas rutas del PATH.
+  - `gh` puede no estar en el PATH: usar `"/c/Program Files/GitHub CLI/gh.exe"`.
+  - `winget`: usar `$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe`.
+- `.env` nunca se sube (está en `.gitignore`); solo `.env.example`. **No mostrar secretos en pantalla**: al revisar `.env`,
+  enmascarar la contraseña.
