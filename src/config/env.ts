@@ -24,6 +24,12 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  // Fase 3: firma de las sesiones del panel de cocina. Si falta, se genera una al arrancar
+  // (las sesiones se pierden al reiniciar). En producción conviene fijarla.
+  PANEL_SESION_SECRETO: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().min(32, 'debe tener al menos 32 caracteres').optional(),
+  ),
   // Fase 4
   WHATSAPP_ACCESS_TOKEN: z.string().optional(),
   WHATSAPP_VERIFY_TOKEN: z.string().optional(),

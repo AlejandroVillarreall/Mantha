@@ -49,12 +49,16 @@ src/restaurantes/          GET /api/restaurantes, /api/restaurantes/:slug
 src/menu/                  GET /api/restaurantes/:slug/menu, /menu/pdf (pdfkit, menu-pdf.ts) y /menu/por-confirmar
 src/common/                password.ts (scrypt), horario.ts (parseo y abierto/cerrado), dinero.ts (centavos), busqueda.ts (coincidencia aproximada)
 src/nucleo/                NucleoService.procesarMensaje(restauranteId, clienteId, mensaje, canal) — independiente del canal
-src/ia/                    IaService (loop de tool use con Claude), herramientas.service.ts (las 8 herramientas + Zod), prompt.ts
+src/ia/                    IaService (loop de tool use con Claude), herramientas.service.ts (herramientas + Zod), prompt.ts
 src/conversaciones/        estado.ts (carrito/datos/historial validados con Zod), guardar/reiniciar conversación
 src/pedidos/               resumen.ts (TODO el cálculo de dinero), PedidosService.crear (folio en transacción), comanda.ts (vista de cocina)
-src/entregas/              costo de envío, ubicación, destino (aislado)
-src/chat-prueba/           POST /api/chat-prueba/:slug/mensaje y /reiniciar, GET /comandas
+src/entregas/              costo de envío, ubicación, destino, mensaje y link wa.me para la flotilla (aislado)
+src/chat-prueba/           POST /api/chat-prueba/:slug/mensaje y /reiniciar, GET /comandas y /pendientes (avisos del panel)
+src/notificaciones/        Avisos al cliente por su canal (chat de prueba: bandeja en memoria; WhatsApp: fase 4)
+src/panel/                 Panel de cocina: página /panel/:slug, API /api/panel/:slug (sesión HMAC en cookie, guard)
+prisma/cambiar-password-panel.ts  npm run panel:password -- <slug> <nueva>
 public/chat/index.html     Chat web estilo WhatsApp servido en /chat
+public/panel/index.html    Panel de cocina
 ```
 
 ## Comandos
@@ -62,6 +66,7 @@ public/chat/index.html     Chat web estilo WhatsApp servido en /chat
 npm run start:dev          # app en http://localhost:3000
 npm run db:migrate:deploy  # aplicar migraciones
 npm run db:seed            # cargar/actualizar el menú (se puede repetir sin duplicar)
+npm run panel:password -- crunchi-sushi <nueva>   # cambiar la contraseña del panel
 npm run typecheck
 npm run build
 ```
@@ -95,7 +100,17 @@ Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate d
   (en la fase 4 hay que anteponer el dominio público para que WhatsApp lo descargue).
 - Grupo de opciones "Alga" (con/sin) asignado por categoría en el JSON (`"grupos"` a nivel categoría; el seed lo aplica a cada producto).
 
-### ⏭️ Siguiente: Fase 3 — panel de cocina en `/panel/:slug`
+### ✅ Fase 3 — terminada y probada por el usuario (12/10/2026)
+- `/panel/:slug`: contraseña del restaurante (scrypt) → cookie HttpOnly con sesión firmada (HMAC, 16 h; `PANEL_SESION_SECRETO`).
+  5 intentos fallidos bloquean 5 min. Cambiar la contraseña invalida las sesiones.
+- Pedidos en curso y terminados (12 h), auto-refresco cada 5 s, sonido con Web Audio (requiere un clic para activarse).
+- Estados: avanzar, cancelar, reabrir. Al AVANZAR a en_preparacion / listo_o_en_camino se avisa al cliente (NotificacionesService).
+- Editar envío (solo domicilio y en curso): recalcula total y cambio; si el billete ya no alcanza, cambio = null y se avisa.
+- Flotilla: texto armado en EntregasService.mensajeFlotilla + link wa.me/?text=, botón Copiar; marca enviadoAFlotillaAt.
+- Los avisos se agregan al historial de la conversación para que Claude sepa qué se le dijo al cliente.
+- Probado contra Supabase con el pedido #4 (de prueba, quedó como entregado).
+
+### ⏭️ Siguiente: Fase 4 — WhatsApp Cloud API
 
 ### Pendientes
 - **8 datos POR CONFIRMAR con el restaurante** (se ven en `/api/restaurantes/crunchi-sushi/menu/por-confirmar`):

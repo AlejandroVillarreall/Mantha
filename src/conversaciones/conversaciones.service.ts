@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Canal, Conversacion, EstadoConversacion } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { DatosCliente, EntradaHistorial, ItemCarrito } from './estado';
+import { DatosCliente, EntradaHistorial, ItemCarrito, leerHistorial } from './estado';
 
 /** Cuántos mensajes recientes se guardan para darle contexto a Claude. */
 export const MAX_HISTORIAL = 20;
@@ -32,6 +32,14 @@ export class ConversacionesService {
         ultimoMensajeAt: new Date(),
       },
     });
+  }
+
+  /** Agrega un mensaje al historial sin tocar lo demás (p. ej. un aviso que mandó el restaurante desde el panel). */
+  async agregarAlHistorial(id: string, entrada: EntradaHistorial): Promise<void> {
+    const conversacion = await this.prisma.conversacion.findUnique({ where: { id }, select: { historial: true } });
+    if (!conversacion) return;
+    const historial = [...leerHistorial(conversacion.historial), entrada];
+    await this.prisma.conversacion.update({ where: { id }, data: { historial: recortarHistorial(historial) } });
   }
 
   /** Empieza de cero (botón "reiniciar" del chat de prueba). Los pedidos ya creados no se tocan. */

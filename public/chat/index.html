@@ -380,6 +380,19 @@
       await revisarComandas();
     }
 
+    // Avisos que manda el restaurante desde el panel (pedido en preparación, en camino, cambio de envío…)
+    async function revisarPendientes() {
+      if (ocupado || !sesionId) return;
+      try {
+        const r = await fetch(rutaApi('/pendientes?sesionId=' + encodeURIComponent(sesionId)));
+        if (!r.ok) return;
+        const { respuestas } = await r.json();
+        for (const respuesta of respuestas) agregar({ de: 'mantha', fecha: Date.now(), respuesta });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
     function seleccionar(id, titulo) {
       mandar({ tipo: 'seleccion', id, titulo }, { texto: titulo });
     }
@@ -491,6 +504,7 @@
       ultimoFolio = leer('mantha-folio-' + slug, 0);
       historial.forEach(pintar);
       caja.focus();
+      setInterval(revisarPendientes, 4000);
     }
 
     $('enviar').addEventListener('click', enviarTexto);

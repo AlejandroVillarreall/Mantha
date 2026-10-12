@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { Env } from '../config/env';
+import { NotificacionesService } from '../notificaciones/notificaciones.service';
 import { NucleoService } from '../nucleo/nucleo.service';
 import { mensajeEntranteSchema, Respuesta } from '../nucleo/tipos';
 import { PedidosService } from '../pedidos/pedidos.service';
@@ -28,6 +29,7 @@ export class ChatPruebaController {
     private readonly restaurantes: RestaurantesService,
     private readonly nucleo: NucleoService,
     private readonly pedidos: PedidosService,
+    private readonly notificaciones: NotificacionesService,
   ) {}
 
   @Post('mensaje')
@@ -54,6 +56,14 @@ export class ChatPruebaController {
     const sesion = validar(sesionId, id);
     const restaurante = await this.restaurante(slug);
     return { comandas: await this.pedidos.comandasDeConversacion(restaurante.id, 'chat_prueba', sesion) };
+  }
+
+  /** Avisos que mandó el restaurante desde el panel (cambio de estado, envío…). La página los consulta cada pocos segundos. */
+  @Get('pendientes')
+  async pendientes(@Param('slug') slug: string, @Query('sesionId') id: unknown): Promise<{ respuestas: Respuesta[] }> {
+    const sesion = validar(sesionId, id);
+    const restaurante = await this.restaurante(slug);
+    return { respuestas: this.notificaciones.pendientesChatPrueba(restaurante.id, sesion) };
   }
 
   private async restaurante(slug: string) {

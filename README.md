@@ -51,4 +51,15 @@ Cómo funciona: `NucleoService.procesarMensaje(restauranteId, clienteId, mensaje
 igual el chat y WhatsApp. Claude (`claude-haiku-5-5`, tool use) solo decide qué herramienta llamar; el código busca
 productos con coincidencia aproximada, valida opciones obligatorias y extras, y calcula subtotal, envío, total y cambio.
 El menú, el resumen y la confirmación los arma el código y se le envían directo al cliente.
-La **comanda** se crea al confirmar el pedido (`confirmar_pedido` → pedido con folio y estado `nuevo`); la cocina la verá en el panel (fase 3).
+La **comanda** se crea al confirmar el pedido (`confirmar_pedido` → pedido con folio y estado `nuevo`); la cocina la ve en el panel.
+
+## Panel de cocina (fase 3)
+Abre http://localhost:3000/panel/crunchi-sushi y entra con la contraseña del restaurante
+(la que se puso en `PANEL_PASSWORD_INICIAL` al crear el restaurante; para cambiarla: `npm run panel:password -- crunchi-sushi <nueva>`).
+
+- Pedidos en curso y terminados; se actualiza cada 5 s y suena 🔔 cuando llega un pedido nuevo (toca el botón de sonido una vez para activarlo).
+- Botón para avanzar el estado: nuevo → en preparación → listo / en camino → entregado (también cancelar y reabrir).
+  Al pasar a "en preparación" y a "listo / en camino", Mantha le avisa al cliente por el mismo canal.
+- Costo de envío editable: recalcula total y cambio y le avisa al cliente.
+- "Enviar a flotilla" abre WhatsApp (`wa.me/?text=`) con el mensaje armado para que elijas el grupo; "Copiar" lo copia.
+- En producción define `PANEL_SESION_SECRETO` (32+ caracteres) para que las sesiones no se pierdan al reiniciar.

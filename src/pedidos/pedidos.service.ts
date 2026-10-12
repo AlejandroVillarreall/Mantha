@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { Canal } from '@prisma/client';
-import { aDecimal } from '../common/dinero';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Canal, EstadoPedido, Prisma } from '@prisma/client';
+import { Centavos, aCentavos, aDecimal } from '../common/dinero';
 import { DatosCliente, ItemCarrito } from '../conversaciones/estado';
 import { EntregasService } from '../entregas/entregas.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -17,12 +17,79 @@ export interface NuevoPedido {
   resumen: Resumen;
 }
 
+/** Lo que necesita el panel de cocina de cada pedido. */
+const DETALLE_PANEL = {
+  items: true,
+  entrega: true,
+  sucursal: { select: { nombre: true } },
+  conversacion: { select: { id: true, canal: true, clienteId: true } },
+} satisfies Prisma.PedidoInclude;
+
+export type PedidoPanel = Prisma.PedidoGetPayload<{ include: typeof DETALLE_PANEL }>;
+
+export const ESTADOS_EN_CURSO: EstadoPedido[] = ['nuevo', 'en_preparacion', 'listo_o_en_camino'];
+
 @Injectable()
 export class PedidosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly entregas: EntregasService,
   ) {}
+
+  /** Pedidos para el panel: los que siguen en curso y los terminados en las últimas horas. */
+  listarParaPanel(restauranteId: string, horasTerminados = 12): Promise<PedidoPanel[]> {
+    const desde = new Date(Date.now() - horasTerminados * 60 * 60 * 1000);
+    return this.prisma.pedido.findMany({
+      where: { restauranteId, OR: [{ estado: { in: ESTADOS_EN_CURSO } }, { updatedAt: { gte: desde } }] },
+      include: DETALLE_PANEL,
+      orderBy: { folio: 'desc' },
+      take: 200,
+    });
+  }
+
+  async obtenerParaPanel(restauranteId: string, id: string): Promise<PedidoPanel> {
+    const pedido = await this.prisma.pedido.findFirst({ where: { id, restauranteId }, include: DETALLE_PANEL });
+    if (!pedido) throw new NotFoundException('No existe ese pedido');
+    return pedido;
+  }
+
+  /** Cambia el estado. Devuelve el pedido actualizado y el estado que tenía antes. */
+  async cambiarEstado(
+    restauranteId: string,
+    id: string,
+    estado: EstadoPedido,
+  ): Promise<{ pedido: PedidoPanel; anterior: EstadoPedido }> {
+    const actual = await this.obtenerParaPanel(restauranteId, id);
+    const pedido = await this.prisma.pedido.update({ where: { id: actual.id }, data: { estado }, include: DETALLE_PANEL });
+    return { pedido, anterior: actual.estado };
+  }
+
+  /**
+   * Ajusta el costo de envío de un pedido a domicilio y recalcula total y cambio.
+   * Si con lo que paga el cliente ya no alcanza, el cambio queda vacío (el panel y el aviso lo indican).
+   */
+  async cambiarEnvio(restauranteId: string, id: string, envio: Centavos): Promise<PedidoPanel> {
+    const actual = await this.obtenerParaPanel(restauranteId, id);
+    if (actual.tipoEntrega !== 'domicilio') throw new BadRequestException('Solo los pedidos a domicilio llevan envío');
+    if (!ESTADOS_EN_CURSO.includes(actual.estado)) throw new BadRequestException('El pedido ya está cerrado');
+
+    const total = aCentavos(actual.subtotal) + envio;
+    const pagaCon = actual.pagaCon !== null ? aCentavos(actual.pagaCon) : null;
+    const cambio = actual.formaPago === 'efectivo' && pagaCon !== null && pagaCon >= total ? pagaCon - total : null;
+    return this.prisma.pedido.update({
+      where: { id: actual.id },
+      data: { costoEnvio: aDecimal(envio), total: aDecimal(total), cambio: cambio !== null ? aDecimal(cambio) : null },
+      include: DETALLE_PANEL,
+    });
+  }
+
+  /** Marca que el pedido ya se le mandó a la flotilla de reparto. */
+  async marcarEnviadoAFlotilla(restauranteId: string, id: string): Promise<PedidoPanel> {
+    const actual = await this.obtenerParaPanel(restauranteId, id);
+    if (!actual.entrega) throw new BadRequestException('Ese pedido no es a domicilio');
+    await this.prisma.entrega.update({ where: { pedidoId: actual.id }, data: { enviadoAFlotillaAt: new Date() } });
+    return this.obtenerParaPanel(restauranteId, id);
+  }
 
   /** Comandas (vista de cocina) de los últimos pedidos de una conversación, del más reciente al más viejo. */
   async comandasDeConversacion(

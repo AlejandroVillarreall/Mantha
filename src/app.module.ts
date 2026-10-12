@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { ChatPruebaModule } from './chat-prueba/chat-prueba.module';
 import { validarEnv } from './config/env';
 import { MenuModule } from './menu/menu.module';
+import { PanelModule } from './panel/panel.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RestaurantesModule } from './restaurantes/restaurantes.module';
 
@@ -20,6 +21,7 @@ const PUBLIC = join(__dirname, '..', 'public');
     RestaurantesModule,
     MenuModule,
     ChatPruebaModule,
+    PanelModule,
   ],
   controllers: [AppController],
 })

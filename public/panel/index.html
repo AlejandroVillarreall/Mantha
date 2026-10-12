@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Panel de cocina · Mantha</title>
+  <style>
+    :root {
+      --fondo: #f2f3f5;
+      --tarjeta: #ffffff;
+      --texto: #16181d;
+      --tenue: #646b78;
+      --borde: #dfe2e7;
+      --acento: #c0392b;
+      --verde: #128c4b;
+      --azul: #1f6feb;
+      --amarillo: #fff4c2;
+      --nuevo: #c0392b;
+      --preparacion: #d97706;
+      --camino: #1f6feb;
+      --entregado: #128c4b;
+      --cancelado: #6b7280;
+      --sombra: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .1);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fondo: #0f1115; --tarjeta: #1a1d23; --texto: #eceef2; --tenue: #9aa3b2; --borde: #2c313a;
+        --amarillo: #3d3410; --sombra: none;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--fondo); color: var(--texto); }
+    button, input { font: inherit; }
+    [hidden] { display: none !important; }
+
+    /* Entrar */
+    .entrar { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
+    .entrar form { background: var(--tarjeta); padding: 28px 24px; border-radius: 14px; box-shadow: var(--sombra); width: min(100%, 360px); }
+    .entrar h1 { margin: 0 0 4px; font-size: 22px; }
+    .entrar p { margin: 0 0 18px; color: var(--tenue); font-size: 14px; }
+    .entrar input { width: 100%; padding: 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--fondo); color: var(--texto); font-size: 16px; }
+    .entrar button { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 10px; background: var(--acento); color: #fff; font-weight: 600; font-size: 16px; cursor: pointer; }
+    .error { color: var(--acento); font-size: 14px; margin-top: 10px; min-height: 1.2em; }
+
+    /* Encabezado */
+    header {
+      position: sticky; top: 0; z-index: 5; background: var(--tarjeta); border-bottom: 1px solid var(--borde);
+      display: flex; align-items: center; gap: 10px; padding: 10px 16px; flex-wrap: wrap;
+    }
+    header h1 { font-size: 18px; margin: 0; flex: 1; min-width: 160px; }
+    header h1 small { display: block; font-size: 12px; font-weight: 400; color: var(--tenue); }
+    .boton-chico {
+      border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto); border-radius: 8px;
+      padding: 7px 10px; cursor: pointer; font-size: 14px;
+    }
+    .boton-chico:hover { background: var(--fondo); }
+    .sonido-apagado { border-color: var(--acento); color: var(--acento); }
+    .pestanas { display: flex; gap: 6px; padding: 12px 16px 0; }
+    .pestanas button {
+      border: 0; background: transparent; padding: 8px 12px; border-radius: 999px; cursor: pointer; color: var(--tenue); font-weight: 600;
+    }
+    .pestanas button.activa { background: var(--texto); color: var(--tarjeta); }
+
+    main { padding: 12px 16px 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
+    .vacio { grid-column: 1 / -1; text-align: center; color: var(--tenue); padding: 48px 0; }
+
+    /* Tarjeta de pedido */
+    .pedido { background: var(--tarjeta); border-radius: 12px; box-shadow: var(--sombra); border-top: 5px solid var(--color-estado, var(--borde)); overflow: hidden; }
+    .pedido.recien { animation: destello 1s ease-in-out 4; }
+    @keyframes destello { 50% { box-shadow: 0 0 0 4px var(--nuevo); } }
+    .pedido > section { padding: 12px 14px; border-bottom: 1px solid var(--borde); }
+    .pedido > section:last-child { border-bottom: 0; }
+    .cabeza { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .folio { font-size: 26px; font-weight: 800; }
+    .hora { color: var(--tenue); font-size: 13px; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .chip { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--fondo); color: var(--tenue); }
+    .chip.estado { background: var(--color-estado); color: #fff; }
+    .cliente { font-weight: 600; }
+    .cliente a { color: inherit; }
+    .items { list-style: none; margin: 0; padding: 0; }
+    .items > li { padding: 4px 0; }
+    .renglon { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
+    .renglon span:last-child { white-space: nowrap; color: var(--tenue); font-weight: 500; }
+    .detalle { margin: 2px 0 0 18px; padding: 0; list-style: disc; color: var(--tenue); font-size: 14px; }
+    .nota { background: var(--amarillo); color: var(--texto); border-radius: 6px; padding: 2px 6px; margin-top: 3px; font-weight: 600; font-size: 14px; display: inline-block; }
+    .totales { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; align-items: center; }
+    .totales .total { font-size: 17px; font-weight: 800; }
+    .envio { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+    .envio input { width: 76px; padding: 4px 6px; border: 1px solid var(--borde); border-radius: 6px; text-align: right; background: var(--fondo); color: var(--texto); }
+    .pago { margin-top: 8px; font-size: 14px; }
+    .alerta { color: var(--acento); font-weight: 700; }
+    .entrega { font-size: 14px; display: grid; gap: 4px; }
+    .entrega a { color: var(--azul); }
+    .acciones { display: grid; gap: 8px; }
+    .principal { border: 0; border-radius: 10px; padding: 12px; font-weight: 700; font-size: 16px; color: #fff; cursor: pointer; }
+    .fila-botones { display: flex; gap: 8px; flex-wrap: wrap; }
+    .fila-botones > * { flex: 1; text-align: center; text-decoration: none; }
+    .flotilla { background: #25d366; color: #073b1e; border-radius: 8px; padding: 9px; font-weight: 700; }
+    .peligro { color: var(--acento); }
+    .enviado { font-size: 13px; color: var(--verde); font-weight: 600; }
+
+    .aviso {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--texto); color: var(--tarjeta);
+      padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: calc(100% - 32px); box-shadow: var(--sombra);
+    }
+  </style>
+</head>
+<body>
+  <div class="entrar" id="pantallaEntrar" hidden>
+    <form id="formEntrar">
+      <h1 id="tituloEntrar">Panel de cocina</h1>
+      <p>Escribe la contraseña del restaurante.</p>
+      <input type="password" id="password" autocomplete="current-password" placeholder="Contraseña" required />
+      <button type="submit">Entrar</button>
+      <div class="error" id="errorEntrar" role="alert"></div>
+    </form>
+  </div>
+
+  <div id="pantallaPanel" hidden>
+    <header>
+      <h1><span id="nombre">Cocina</span><small id="estadoConexion">Conectando…</small></h1>
+      <button class="boton-chico" id="sonido" type="button">🔔 Sonido</button>
+      <button class="boton-chico" id="salir" type="button">Salir</button>
+    </header>
+    <div class="pestanas" role="tablist">
+      <button type="button" class="activa" data-vista="curso">En curso (<span id="cuentaCurso">0</span>)</button>
+      <button type="button" data-vista="terminados">Terminados (<span id="cuentaTerminados">0</span>)</button>
+    </div>
+    <main id="lista"></main>
+  </div>
+
+  <div class="aviso" id="aviso" hidden></div>
+
+  <script>
+    'use strict';
+    const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
+    const api = '/api/panel/' + encodeURIComponent(slug);
+    const $ = (id) => document.getElementById(id);
+    const EN_CURSO = ['nuevo', 'en_preparacion', 'listo_o_en_camino'];
+    const ESTADOS = {
+      nuevo: { nombre: 'Nuevo', color: 'var(--nuevo)' },
+      en_preparacion: { nombre: 'En preparación', color: 'var(--preparacion)' },
+      listo_o_en_camino: { nombre: 'Listo / en camino', color: 'var(--camino)' },
+      entregado: { nombre: 'Entregado', color: 'var(--entregado)' },
+      cancelado: { nombre: 'Cancelado', color: 'var(--cancelado)' },
+    };
+    const CADA_MS = 5000;
+
+    let datos = null;            // última respuesta de /pedidos
+    let vista = 'curso';
+    let conocidos = null;        // ids de pedidos ya vistos (null = primera carga, no suena)
+    const recientes = new Set(); // pedidos nuevos que parpadean
+    const envioEditado = {};     // lo que la cocina está escribiendo en el campo de envío
+    let ultimaCarga = 0;
+    let temporizador = null;
+
+    // Preferencias locales (pueden fallar en modo privado)
+    const leer = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+    const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+    // ── Utilidades ──
+    function el(etiqueta, props, ...hijos) {
+      const e = document.createElement(etiqueta);
+      for (const [k, v] of Object.entries(props || {})) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === 'class') e.className = v;
+        else if (k === 'style') e.style.cssText = v;
+        else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+        else e.setAttribute(k, v === true ? '' : v);
+      }
+      for (const h of hijos.flat()) if (h !== null && h !== undefined && h !== false) e.append(h instanceof Node ? h : String(h));
+      return e;
+    }
+    function dinero(centavos) {
+      const pesos = centavos / 100;
+      const dec = centavos % 100 === 0 ? 0 : 2;
+      return '$' + pesos.toLocaleString('es-MX', { minimumFractionDigits: dec, maximumFractionDigits: 2 });
+    }
+    function hora(iso) {
+      return new Date(iso).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', timeZone: datos?.restaurante.zonaHoraria });
+    }
+    function hace(iso) {
+      const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+      if (min < 1) return 'justo ahora';
+      if (min < 60) return 'hace ' + min + ' min';
+      const h = Math.floor(min / 60);
+      return 'hace ' + h + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
+    }
+    let ocultarAviso;
+    function avisar(texto) {
+      const a = $('aviso');
+      a.textContent = texto;
+      a.hidden = false;
+      clearTimeout(ocultarAviso);
+      ocultarAviso = setTimeout(() => { a.hidden = true; }, 3500);
+    }
+    async function pedir(ruta, opciones = {}) {
+      const r = await fetch(api + ruta, {
+        method: opciones.method || 'GET',
+        headers: opciones.body ? { 'Content-Type': 'application/json' } : undefined,
+        body: opciones.body ? JSON.stringify(opciones.body) : undefined,
+        credentials: 'same-origin',
+      });
+      if (r.status === 401) { mostrarEntrar(); throw new Error('sin sesión'); }
+      const json = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(Array.isArray(json.message) ? json.message.join(', ') : json.message || 'Error ' + r.status);
+      return json;
+    }
+
+    // ── Sonido (Web Audio: no necesita archivos). El navegador solo deja sonar después de un clic. ──
+    let audio = null;
+    let sonidoActivo = leer('mantha-panel-sonido', true);
+    function prepararAudio() {
+      if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { audio = null; } }
+      if (audio && audio.state === 'suspended') audio.resume().catch(() => {});
+      pintarBotonSonido();
+    }
+    function pintarBotonSonido() {
+      const listo = sonidoActivo && audio && audio.state === 'running';
+      const b = $('sonido');
+      b.textContent = !sonidoActivo ? '🔕 Sonido apagado' : listo ? '🔔 Sonido' : '🔔 Toca para activar sonido';
+      b.classList.toggle('sonido-apagado', !listo);
+    }
+    function sonar() {
+      if (!sonidoActivo || !audio || audio.state !== 'running') return;
+      const t = audio.currentTime;
+      [0, 0.25, 0.5].forEach((d, i) => {
+        const o = audio.createOscillator();
+        const g = audio.createGain();
+        o.type = 'sine';
+        o.frequency.value = i === 2 ? 1175 : 880;
+        g.gain.setValueAtTime(0.0001, t + d);
+        g.gain.exponentialRampToValueAtTime(0.4, t + d + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.22);
+        o.connect(g).connect(audio.destination);
+        o.start(t + d);
+        o.stop(t + d + 0.25);
+      });
+    }
+    document.addEventListener('click', prepararAudio, { capture: true });
+
+    // ── Entrar / salir ──
+    function mostrarEntrar() {
+      clearTimeout(temporizador);
+      $('pantallaPanel').hidden = true;
+      $('pantallaEntrar').hidden = false;
+      $('password').focus();
+    }
+    $('formEntrar').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      $('errorEntrar').textContent = '';
+      try {
+        const r = await fetch(api + '/entrar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: $('password').value }),
+          credentials: 'same-origin',
+        });
+        const json = await r.json().catch(() => ({}));
+        if (!r.ok) { $('errorEntrar').textContent = json.message || 'No se pudo entrar'; return; }
+        $('password').value = '';
+        iniciarPanel();
+      } catch (e) {
+        $('errorEntrar').textContent = 'No se pudo conectar con el servidor';
+      }
+    });
+    $('salir').addEventListener('click', async () => {
+      if (!confirm('¿Cerrar sesión del panel?')) return;
+      try { await fetch(api + '/salir', { method: 'POST', credentials: 'same-origin' }); } catch {}
+      mostrarEntrar();
+    });
+    $('sonido').addEventListener('click', () => {
+      // Si el audio ya sonaba, el botón lo apaga; si no, lo activa y suena una vez de prueba.
+      // (El clic también desbloquea el audio del navegador: ver prepararAudio.)
+      if (sonidoActivo && audio && audio.state === 'running') {
+        sonidoActivo = false;
+      } else {
+        sonidoActivo = true;
+        setTimeout(sonar, 100);
+      }
+      guardar('mantha-panel-sonido', sonidoActivo);
+      setTimeout(pintarBotonSonido, 60);
+    });
+    document.querySelectorAll('.pestanas button').forEach((b) => b.addEventListener('click', () => {
+      vista = b.dataset.vista;
+      document.querySelectorAll('.pestanas button').forEach((x) => x.classList.toggle('activa', x === b));
+      pintar();
+    }));
+
+    // ── Datos ──
+    async function cargar() {
+      clearTimeout(temporizador);
+      try {
+        datos = await pedir('/pedidos');
+        ultimaCarga = Date.now();
+        detectarNuevos();
+        $('nombre').textContent = datos.restaurante.nombre + ' · Cocina';
+        document.title = tituloPestana();
+        pintar();
+      } catch (e) {
+        if (e.message === 'sin sesión') return;
+        $('estadoConexion').textContent = '⚠️ Sin conexión, reintentando…';
+      }
+      temporizador = setTimeout(cargar, CADA_MS);
+    }
+    function detectarNuevos() {
+      const ids = new Set(datos.pedidos.map((p) => p.id));
+      if (conocidos) {
+        const nuevos = datos.pedidos.filter((p) => !conocidos.has(p.id) && p.estado === 'nuevo');
+        if (nuevos.length) {
+          nuevos.forEach((p) => recientes.add(p.id));
+          sonar();
+          avisar('🔔 Nuevo pedido #' + nuevos.map((p) => p.folio).join(', #'));
+          setTimeout(() => { nuevos.forEach((p) => recientes.delete(p.id)); }, 15000);
+        }
+      }
+      conocidos = ids;
+    }
+    function tituloPestana() {
+      const n = datos.pedidos.filter((p) => p.estado === 'nuevo').length;
+      return (n ? '(' + n + ') ' : '') + 'Cocina · ' + datos.restaurante.nombre;
+    }
+
+    // ── Pintar ──
+    function pintar() {
+      if (!datos) return;
+      // No redibujar mientras la cocina escribe un costo de envío
+      if (document.activeElement && document.activeElement.matches('.envio input')) return;
+      const enCurso = datos.pedidos.filter((p) => EN_CURSO.includes(p.estado)).sort((a, b) => a.folio - b.folio);
+      const terminados = datos.pedidos.filter((p) => !EN_CURSO.includes(p.estado));
+      $('cuentaCurso').textContent = enCurso.length;
+      $('cuentaTerminados').textContent = terminados.length;
+      $('estadoConexion').textContent = 'Actualizado ' + new Date(ultimaCarga).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+      const lista = vista === 'curso' ? enCurso : terminados;
+      $('lista').replaceChildren(
+        ...(lista.length
+          ? lista.map(tarjeta)
+          : [el('p', { class: 'vacio' }, vista === 'curso' ? 'No hay pedidos en curso. Cuando llegue uno sonará 🔔' : 'Todavía no hay pedidos terminados.')]),
+      );
+    }
+
+    function siguiente(p) {
+      if (p.estado === 'nuevo') return { estado: 'en_preparacion', texto: '👨‍🍳 Empezar a preparar' };
+      if (p.estado === 'en_preparacion') {
+        return p.tipoEntrega === 'domicilio'
+          ? { estado: 'listo_o_en_camino', texto: '🛵 Ya va en camino' }
+          : { estado: 'listo_o_en_camino', texto: '✅ Listo para recoger' };
+      }
+      if (p.estado === 'listo_o_en_camino') return { estado: 'entregado', texto: '📦 Entregado' };
+      return null;
+    }
+
+    function tarjeta(p) {
+      const est = ESTADOS[p.estado];
+      const enCurso = EN_CURSO.includes(p.estado);
+      const sig = siguiente(p);
+
+      const items = el('ul', { class: 'items' }, p.items.map((i) => el('li', {},
+        el('div', { class: 'renglon' }, el('span', {}, i.cantidad + ' × ' + i.nombre), el('span', {}, dinero(i.importe))),
+        (i.opciones.length || i.extras.length) ? el('ul', { class: 'detalle' },
+          i.opciones.map((o) => el('li', {}, o)),
+          i.extras.map((x) => el('li', {}, '+ ' + x))) : null,
+        i.notas ? el('div', { class: 'nota' }, '⚠️ ' + i.notas) : null,
+      )));
+
+      // Envío editable mientras el pedido siga en curso
+      let filaEnvio = null;
+      if (p.tipoEntrega === 'domicilio') {
+        if (enCurso) {
+          const valor = envioEditado[p.id] ?? String(p.envio / 100);
+          const input = el('input', { type: 'number', min: '0', step: '1', inputmode: 'decimal', value: valor, 'aria-label': 'Costo de envío en pesos',
+            oninput: (e) => { envioEditado[p.id] = e.target.value; },
+            onkeydown: (e) => { if (e.key === 'Enter') guardarEnvio(p, input); } });
+          filaEnvio = [el('span', {}, 'Envío'), el('div', { class: 'envio' }, '$', input,
+            el('button', { type: 'button', class: 'boton-chico', onclick: () => guardarEnvio(p, input) }, 'Guardar'))];
+        } else {
+          filaEnvio = [el('span', {}, 'Envío'), el('span', {}, dinero(p.envio))];
+        }
+      }
+
+      let pago;
+      if (p.formaPago === 'transferencia') pago = el('div', { class: 'pago' }, '💳 Transferencia');
+      else pago = el('div', { class: 'pago' }, '💵 Efectivo',
+        p.pagaCon !== null ? ', paga con ' + dinero(p.pagaCon) : '',
+        p.cambio !== null ? ' → cambio ' + dinero(p.cambio) : '',
+        p.noAlcanza ? el('div', { class: 'alerta' }, '⚠️ Con ' + dinero(p.pagaCon) + ' ya no alcanza para el total') : null);
+
+      let entrega;
+      if (p.tipoEntrega === 'domicilio') {
+        const e = p.entrega || {};
+        entrega = el('section', { class: 'entrega' },
+          el('strong', {}, '🛵 A domicilio'),
+          e.maps ? el('a', { href: e.maps, target: '_blank', rel: 'noopener' }, '📍 Ver ubicación en Maps') : null,
+          e.direccion ? el('span', {}, '🏠 ' + e.direccion) : null,
+          e.referencias ? el('span', {}, '📝 ' + e.referencias) : null,
+          !e.maps && !e.direccion ? el('span', { class: 'alerta' }, 'Sin ubicación ni dirección') : null);
+      } else {
+        entrega = el('section', { class: 'entrega' }, el('strong', {}, '🏪 Recoge en ' + p.sucursal));
+      }
+
+      const acciones = el('section', { class: 'acciones' },
+        sig ? el('button', { type: 'button', class: 'principal', style: 'background:' + (ESTADOS[sig.estado].color),
+          onclick: (ev) => cambiarEstado(p, sig.estado, ev.currentTarget) }, sig.texto) : null,
+        p.flotilla && enCurso ? el('div', { class: 'fila-botones' },
+          el('a', { class: 'flotilla', href: p.flotilla.link, target: '_blank', rel: 'noopener', onclick: () => marcarFlotilla(p) }, '🛵 Enviar a flotilla'),
+          el('button', { type: 'button', class: 'boton-chico', onclick: () => copiar(p) }, '📋 Copiar')) : null,
+        p.entrega && p.entrega.enviadoAFlotilla ? el('div', { class: 'enviado' }, '✓ Enviado a la flotilla a las ' + hora(p.entrega.enviadoAFlotilla)) : null,
+        enCurso ? el('button', { type: 'button', class: 'boton-chico peligro', onclick: (ev) => {
+          if (confirm('¿Cancelar el pedido #' + p.folio + '?')) cambiarEstado(p, 'cancelado', ev.currentTarget);
+        } }, 'Cancelar pedido') : null,
+        !enCurso ? el('button', { type: 'button', class: 'boton-chico', onclick: (ev) => {
+          if (confirm('¿Regresar el pedido #' + p.folio + ' a "en preparación"?')) cambiarEstado(p, 'en_preparacion', ev.currentTarget);
+        } }, '↩ Reabrir') : null,
+        !p.puedeAvisar ? el('div', { class: 'hora' }, 'No hay conversación para avisarle al cliente.') : null);
+
+      return el('article', { class: 'pedido' + (recientes.has(p.id) ? ' recien' : ''), style: '--color-estado:' + est.color },
+        el('section', {},
+          el('div', { class: 'cabeza' }, el('span', { class: 'folio' }, '#' + p.folio),
+            el('span', { class: 'hora' }, hora(p.creado) + ' · ' + hace(p.creado))),
+          el('div', { class: 'chips' },
+            el('span', { class: 'chip estado' }, est.nombre),
+            el('span', { class: 'chip' }, p.tipoEntrega === 'domicilio' ? '🛵 Domicilio' : '🏪 Recoger'),
+            el('span', { class: 'chip' }, p.canal === 'whatsapp' ? 'WhatsApp' : 'Chat de prueba')),
+          el('div', { class: 'cliente', style: 'margin-top:8px' }, '👤 ' + p.cliente.nombre,
+            p.cliente.telefono ? [' · ', el('a', { href: 'tel:+' + p.cliente.telefono.replace(/\D/g, '') }, p.cliente.telefono)] : null)),
+        el('section', {}, items),
+        el('section', {},
+          el('div', { class: 'totales' },
+            el('span', {}, 'Subtotal'), el('span', {}, dinero(p.subtotal)),
+            filaEnvio,
+            el('span', { class: 'total' }, 'Total'), el('span', { class: 'total' }, dinero(p.total))),
+          pago),
+        entrega,
+        acciones);
+    }
+
+    // ── Acciones ──
+    function resultadoAviso(r) {
+      if (r.avisado === true) return ' · cliente avisado ✓';
+      if (r.avisado === false) return ' · no se pudo avisar al cliente';
+      return '';
+    }
+    function reemplazar(pedido) {
+      const i = datos.pedidos.findIndex((x) => x.id === pedido.id);
+      if (i >= 0) datos.pedidos[i] = pedido;
+      pintar();
+    }
+    async function cambiarEstado(p, estado, boton) {
+      if (boton) boton.disabled = true;
+      try {
+        const r = await pedir('/pedidos/' + encodeURIComponent(p.id) + '/estado', { method: 'PATCH', body: { estado } });
+        reemplazar(r.pedido);
+        avisar('#' + p.folio + ': ' + ESTADOS[estado].nombre + resultadoAviso(r));
+      } catch (e) {
+        if (e.message !== 'sin sesión') avisar('⚠️ ' + e.message);
+        if (boton) boton.disabled = false;
+      }
+    }
+    async function guardarEnvio(p, input) {
+      const pesos = Number(input.value);
+      if (!Number.isFinite(pesos) || pesos < 0) { avisar('⚠️ Escribe un costo válido'); return; }
+      input.blur();
+      try {
+        const r = await pedir('/pedidos/' + encodeURIComponent(p.id) + '/envio', { method: 'PATCH', body: { envio: pesos } });
+        delete envioEditado[p.id];
+        reemplazar(r.pedido);
+        avisar('#' + p.folio + ': envío ' + dinero(r.pedido.envio) + ', total ' + dinero(r.pedido.total) + resultadoAviso(r));
+      } catch (e) {
+        if (e.message !== 'sin sesión') avisar('⚠️ ' + e.message);
+      }
+    }
+    async function marcarFlotilla(p) {
+      try {
+        const r = await pedir('/pedidos/' + encodeURIComponent(p.id) + '/flotilla', { method: 'POST' });
+        reemplazar(r.pedido);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    async function copiar(p) {
+      try {
+        await navigator.clipboard.writeText(p.flotilla.texto);
+      } catch {
+        // Respaldo para navegadores sin acceso al portapapeles
+        const t = el('textarea', { style: 'position:fixed;opacity:0' });
+        t.value = p.flotilla.texto;
+        document.body.append(t);
+        t.select();
+        document.execCommand('copy');
+        t.remove();
+      }
+      avisar('📋 Mensaje para la flotilla copiado');
+      marcarFlotilla(p);
+    }
+
+    function iniciarPanel() {
+      $('pantallaEntrar').hidden = true;
+      $('pantallaPanel').hidden = false;
+      conocidos = null;
+      pintarBotonSonido();
+      cargar();
+    }
+
+    // El "hace X min" se actualiza aunque no cambien los datos
+    setInterval(() => { if (datos && !$('pantallaPanel').hidden) pintar(); }, 30000);
+
+    (async function inicio() {
+      try {
+        const r = await fetch('/api/restaurantes/' + encodeURIComponent(slug));
+        if (r.ok) {
+          const rest = await r.json();
+          $('tituloEntrar').textContent = rest.nombre + ' · Cocina';
+        } else {
+          $('tituloEntrar').textContent = 'Restaurante no encontrado';
+        }
+      } catch {}
+      iniciarPanel(); // si no hay sesión, /pedidos responde 401 y se muestra la pantalla para entrar
+    })();
+  </script>
+</body>
+</html>
