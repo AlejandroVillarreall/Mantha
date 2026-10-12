@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Mantha · Chat de prueba</title>
+  <style>
+    :root {
+      --verde-oscuro: #008069;
+      --fondo: #efeae2;
+      --burbuja-salida: #d9fdd3;
+      --burbuja-entrada: #ffffff;
+      --texto: #111b21;
+      --texto-tenue: #667781;
+      --borde: #d1d7db;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #d1d7db;
+      color: var(--texto);
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 480px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--fondo);
+      box-shadow: 0 0 20px rgba(0, 0, 0, .15);
+    }
+    header {
+      background: var(--verde-oscuro);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      padding-top: max(10px, env(safe-area-inset-top));
+    }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: #fff; display: grid; place-items: center; font-size: 22px; flex: none;
+    }
+    .titulo { flex: 1; min-width: 0; }
+    .titulo h1 { font-size: 16px; margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .titulo p { font-size: 12.5px; margin: 2px 0 0; opacity: .85; }
+    header button {
+      background: transparent; border: 0; color: #fff; font-size: 13px; cursor: pointer;
+      padding: 8px 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px;
+    }
+    header button:hover { background: rgba(255, 255, 255, .12); }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background-image: radial-gradient(rgba(0, 0, 0, .035) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+    .aviso {
+      align-self: center; background: #fff8c5; color: #54656f; font-size: 12px;
+      padding: 6px 10px; border-radius: 8px; margin: 6px 0 10px; text-align: center; max-width: 90%;
+    }
+    .burbuja {
+      max-width: 82%;
+      padding: 6px 9px 18px;
+      border-radius: 8px;
+      font-size: 14.5px;
+      line-height: 1.38;
+      position: relative;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      box-shadow: 0 1px .5px rgba(11, 20, 26, .13);
+      margin-top: 4px;
+    }
+    .burbuja .hora { position: absolute; right: 8px; bottom: 3px; font-size: 11px; color: var(--texto-tenue); }
+    .entrada { align-self: flex-start; background: var(--burbuja-entrada); border-top-left-radius: 0; }
+    .salida { align-self: flex-end; background: var(--burbuja-salida); border-top-right-radius: 0; }
+    .salida .hora::after { content: " ✓✓"; color: #53bdeb; }
+    .burbuja a { color: #027eb5; }
+    .ubicacion { padding: 4px 4px 18px; width: 240px; }
+    .mapa {
+      height: 110px; border-radius: 6px; display: grid; place-items: center; font-size: 34px;
+      background: linear-gradient(135deg, #cfe8d5 0 25%, #e3eef7 25% 50%, #cfe8d5 50% 75%, #e3eef7 75%);
+      background-size: 40px 40px;
+    }
+    .ubicacion p { margin: 6px 4px 0; font-size: 13px; }
+
+    .escribiendo { align-self: flex-start; background: var(--burbuja-entrada); padding: 10px 14px; border-radius: 8px; border-top-left-radius: 0; margin-top: 4px; display: none; }
+    .escribiendo.visible { display: flex; gap: 4px; }
+    .escribiendo span { width: 7px; height: 7px; background: #8696a0; border-radius: 50%; animation: brinco 1.2s infinite; }
+    .escribiendo span:nth-child(2) { animation-delay: .15s; }
+    .escribiendo span:nth-child(3) { animation-delay: .3s; }
+    @keyframes brinco { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+    footer {
+      display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px;
+      padding-bottom: max(8px, env(safe-area-inset-bottom)); background: #f0f2f5;
+    }
+    .caja {
+      flex: 1; display: flex; align-items: flex-end; background: #fff; border-radius: 22px; padding: 4px 6px 4px 14px;
+    }
+    textarea {
+      flex: 1; border: 0; outline: 0; resize: none; font: inherit; font-size: 15px; max-height: 120px;
+      padding: 8px 0; background: transparent; color: var(--texto);
+    }
+    .icono {
+      border: 0; background: transparent; cursor: pointer; font-size: 20px; width: 38px; height: 38px;
+      border-radius: 50%; color: #54656f; flex: none;
+    }
+    .icono:hover { background: #f0f2f5; }
+    .enviar {
+      width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--verde-oscuro); color: #fff;
+      font-size: 20px; cursor: pointer; flex: none; display: grid; place-items: center;
+    }
+    .enviar:disabled, .icono:disabled { opacity: .5; cursor: default; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="avatar" aria-hidden="true">🍣</div>
+      <div class="titulo">
+        <h1 id="nombre">Cargando…</h1>
+        <p id="estado">en línea</p>
+      </div>
+      <button id="reiniciar" title="Borrar la conversación y empezar de nuevo">⟳ Reiniciar</button>
+    </header>
+
+    <main id="mensajes">
+      <div class="aviso">🧪 Chat de prueba de Mantha. Usa el mismo núcleo que WhatsApp; los pedidos que confirmes se guardan de verdad.</div>
+      <div class="escribiendo" id="escribiendo"><span></span><span></span><span></span></div>
+    </main>
+
+    <footer>
+      <div class="caja">
+        <textarea id="texto" rows="1" placeholder="Escribe un mensaje" autocomplete="off"></textarea>
+        <button class="icono" id="ubicacion" title="Enviar ubicación de prueba (Culiacán)">📍</button>
+      </div>
+      <button class="enviar" id="enviar" title="Enviar">➤</button>
+    </footer>
+  </div>
+
+  <script>
+    'use strict';
+    const params = new URLSearchParams(location.search);
+    let slug = params.get('r');
+    const $ = (id) => document.getElementById(id);
+    const mensajes = $('mensajes');
+    const escribiendo = $('escribiendo');
+    const caja = $('texto');
+    let ocupado = false;
+
+    // Almacenamiento local opcional (puede fallar en ventanas privadas)
+    const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+    const leer = (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } };
+
+    function nuevaSesion() {
+      const bytes = crypto.getRandomValues(new Uint8Array(12));
+      return 'web-' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    let sesionId, historial;
+
+    function escapar(t) {
+      return t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Formato de WhatsApp: *negritas*, _cursivas_, ~tachado~ y enlaces
+    function formatear(t) {
+      return escapar(t)
+        .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:]|$)/g, '$1<strong>$2</strong>')
+        .replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:]|$)/g, '$1<em>$2</em>')
+        .replace(/(^|[\s(])~([^~\n]+)~(?=[\s).,!?:]|$)/g, '$1<del>$2</del>');
+    }
+
+    function horaTexto(fecha) {
+      return new Date(fecha).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
+    }
+
+    function pintar(m) {
+      const div = document.createElement('div');
+      div.className = 'burbuja ' + (m.de === 'cliente' ? 'salida' : 'entrada');
+      if (m.ubicacion) {
+        const { latitud, longitud } = m.ubicacion;
+        div.classList.add('ubicacion');
+        div.innerHTML =
+          '<div class="mapa">📍</div><p><a target="_blank" rel="noopener" href="https://maps.google.com/?q=' +
+          latitud + ',' + longitud + '">Ubicación (' + latitud.toFixed(4) + ', ' + longitud.toFixed(4) + ')</a></p>';
+      } else {
+        div.innerHTML = formatear(m.texto);
+      }
+      const hora = document.createElement('span');
+      hora.className = 'hora';
+      hora.textContent = horaTexto(m.fecha);
+      div.appendChild(hora);
+      mensajes.insertBefore(div, escribiendo);
+      mensajes.scrollTop = mensajes.scrollHeight;
+    }
+
+    function agregar(m) {
+      historial.push(m);
+      guardar('mantha-historial-' + slug, historial.slice(-100));
+      pintar(m);
+    }
+
+    function setOcupado(valor) {
+      ocupado = valor;
+      escribiendo.classList.toggle('visible', valor);
+      $('estado').textContent = valor ? 'escribiendo…' : 'en línea';
+      $('enviar').disabled = valor;
+      $('ubicacion').disabled = valor;
+      mensajes.scrollTop = mensajes.scrollHeight;
+    }
+
+    async function api(ruta, cuerpo) {
+      const r = await fetch('/api/chat-prueba/' + encodeURIComponent(slug) + ruta, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cuerpo),
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status + ': ' + (await r.text()));
+      return r.json();
+    }
+
+    async function mandar(mensaje, burbuja) {
+      if (ocupado) return;
+      agregar({ de: 'cliente', fecha: Date.now(), ...burbuja });
+      setOcupado(true);
+      try {
+        const { respuestas } = await api('/mensaje', { sesionId, mensaje });
+        for (const [i, r] of respuestas.entries()) {
+          if (i > 0) await new Promise((ok) => setTimeout(ok, 450)); // pausa breve entre mensajes, como en WhatsApp
+          agregar({ de: 'mantha', fecha: Date.now(), texto: r.texto });
+        }
+      } catch (e) {
+        console.error(e);
+        agregar({ de: 'mantha', fecha: Date.now(), texto: '⚠️ No se pudo contactar al servidor. Revisa la consola de Nest.' });
+      } finally {
+        setOcupado(false);
+        caja.focus();
+      }
+    }
+
+    function enviarTexto() {
+      const texto = caja.value.trim();
+      if (!texto || ocupado) return;
+      caja.value = '';
+      ajustarAltura();
+      mandar({ tipo: 'texto', texto }, { texto });
+    }
+
+    function enviarUbicacion() {
+      // Punto aleatorio cerca del centro de Culiacán, Sinaloa
+      const latitud = +(24.8 + (Math.random() - 0.5) * 0.04).toFixed(6);
+      const longitud = +(-107.39 + (Math.random() - 0.5) * 0.04).toFixed(6);
+      mandar({ tipo: 'ubicacion', latitud, longitud }, { ubicacion: { latitud, longitud } });
+    }
+
+    async function reiniciar() {
+      if (ocupado || !confirm('¿Borrar la conversación y empezar de nuevo?')) return;
+      try { await api('/reiniciar', { sesionId }); } catch (e) { console.error(e); }
+      historial = [];
+      guardar('mantha-historial-' + slug, historial);
+      mensajes.querySelectorAll('.burbuja').forEach((b) => b.remove());
+      caja.focus();
+    }
+
+    function ajustarAltura() {
+      caja.style.height = 'auto';
+      caja.style.height = Math.min(caja.scrollHeight, 120) + 'px';
+    }
+
+    async function iniciar() {
+      try {
+        if (!slug) {
+          const lista = await (await fetch('/api/restaurantes')).json();
+          slug = lista[0]?.slug;
+        }
+        const restaurante = await (await fetch('/api/restaurantes/' + encodeURIComponent(slug))).json();
+        $('nombre').textContent = restaurante.nombre;
+        document.title = restaurante.nombre + ' · Mantha';
+      } catch (e) {
+        $('nombre').textContent = 'Restaurante no encontrado';
+        console.error(e);
+        return;
+      }
+      sesionId = leer('mantha-sesion-' + slug, null);
+      if (!sesionId) { sesionId = nuevaSesion(); guardar('mantha-sesion-' + slug, sesionId); }
+      historial = leer('mantha-historial-' + slug, []);
+      historial.forEach(pintar);
+      caja.focus();
+    }
+
+    $('enviar').addEventListener('click', enviarTexto);
+    $('ubicacion').addEventListener('click', enviarUbicacion);
+    $('reiniciar').addEventListener('click', reiniciar);
+    caja.addEventListener('input', ajustarAltura);
+    caja.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarTexto(); }
+    });
+    iniciar();
+  </script>
+</body>
+</html>

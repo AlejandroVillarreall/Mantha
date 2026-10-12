@@ -45,7 +45,14 @@ src/config/env.ts          Validación de variables de entorno
 src/prisma/                PrismaService global
 src/restaurantes/          GET /api/restaurantes, /api/restaurantes/:slug
 src/menu/                  GET /api/restaurantes/:slug/menu y /menu/por-confirmar
-src/common/                password.ts (scrypt), horario.ts ("10:00 am - 11:00 pm" → "10:00"/"23:00")
+src/common/                password.ts (scrypt), horario.ts (parseo y abierto/cerrado), dinero.ts (centavos), busqueda.ts (coincidencia aproximada)
+src/nucleo/                NucleoService.procesarMensaje(restauranteId, clienteId, mensaje, canal) — independiente del canal
+src/ia/                    IaService (loop de tool use con Claude), herramientas.service.ts (las 8 herramientas + Zod), prompt.ts
+src/conversaciones/        estado.ts (carrito/datos/historial validados con Zod), guardar/reiniciar conversación
+src/pedidos/               resumen.ts (TODO el cálculo de dinero), PedidosService.crear (folio en transacción)
+src/entregas/              costo de envío, ubicación, destino (aislado)
+src/chat-prueba/           POST /api/chat-prueba/:slug/mensaje y /reiniciar
+public/chat/index.html     Chat web estilo WhatsApp servido en /chat
 ```
 
 ## Comandos
@@ -70,8 +77,16 @@ Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate d
   `"es_rollo"` en el JSON. El extra "Empanizado extra (rollos naturales)" solo aplica a la categoría Naturales.
 - Repositorio privado: https://github.com/AlejandroVillarreall/Mantha (rama `main`).
 
-### ⏭️ Siguiente: Fase 2 — núcleo con IA y chat de prueba en `/chat`
-- Requiere `ANTHROPIC_API_KEY` en `.env` (el usuario la pone; **nunca** pedirla ni pegarla en el chat).
+### ✅ Fase 2 — terminada y probada con Claude real (12/10/2026)
+- Herramientas probadas directamente contra Supabase (sin Claude): cálculos, opciones obligatorias, extras, faltantes.
+- Decisiones: el menú, el resumen y la confirmación los arma el código y se envían directo al cliente (Claude no los reescribe);
+  confirmar_pedido exige que el cliente haya visto el resumen final (firma del resumen en datosCliente.firmaResumen).
+- La ubicación la guarda el código (no Claude). Historial: solo texto, últimos 20 mensajes. Fuera de horario responde sin llamar a Claude.
+- `hablar_con_persona` deja la conversación en `esperando_persona`: Mantha calla 1 h (o hasta reiniciar).
+- Variables nuevas: `ANTHROPIC_EFFORT`, `CHAT_PRUEBA_HABILITADO` (apagar en producción), `MANTHA_IGNORAR_HORARIO`.
+- `@nestjs/serve-static` va en la v5 (la v12 pide Nest 12).
+
+### ⏭️ Siguiente: Fase 3 — panel de cocina en `/panel/:slug`
 
 ### Pendientes
 - **7 datos POR CONFIRMAR con el restaurante** (se ven en `/api/restaurantes/crunchi-sushi/menu/por-confirmar`):

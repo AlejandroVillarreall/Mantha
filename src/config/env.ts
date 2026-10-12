@@ -12,6 +12,18 @@ const envSchema = z.object({
   // Fase 2
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
+  // Cuánto razona el modelo antes de responder
+  ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high']).default('medium'),
+  // Chat web de prueba en /chat (en producción conviene apagarlo: crea pedidos reales y gasta tokens)
+  CHAT_PRUEBA_HABILITADO: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  // Solo para pruebas: atender aunque la sucursal esté cerrada
+  MANTHA_IGNORAR_HORARIO: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   // Fase 4
   WHATSAPP_ACCESS_TOKEN: z.string().optional(),
   WHATSAPP_VERIFY_TOKEN: z.string().optional(),

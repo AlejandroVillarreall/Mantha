@@ -32,3 +32,16 @@ o `"es_rollo": true` en la categoría del JSON). Si un producto tiene `extras_pe
 - `GET /api/restaurantes/:slug`
 - `GET /api/restaurantes/:slug/menu`
 - `GET /api/restaurantes/:slug/menu/por-confirmar`
+
+## Chat de prueba (fase 2)
+Pon tu `ANTHROPIC_API_KEY` en `.env`, corre `npm run start:dev` y abre http://localhost:3000/chat
+(otro restaurante: `/chat?r=<slug>`). Botón 📍 = ubicación de prueba en Culiacán; ⟳ = reiniciar la conversación.
+Fuera del horario de la sucursal el bot no toma pedidos; para probar a cualquier hora usa `MANTHA_IGNORAR_HORARIO=true`.
+
+- `POST /api/chat-prueba/:slug/mensaje` — `{ sesionId, mensaje: { tipo: "texto", texto } | { tipo: "ubicacion", latitud, longitud } }`
+- `POST /api/chat-prueba/:slug/reiniciar` — `{ sesionId }`
+
+Cómo funciona: `NucleoService.procesarMensaje(restauranteId, clienteId, mensaje, canal)` es el núcleo que usarán
+igual el chat y WhatsApp. Claude (`claude-haiku-5-5`, tool use) solo decide qué herramienta llamar; el código busca
+productos con coincidencia aproximada, valida opciones obligatorias y extras, y calcula subtotal, envío, total y cambio.
+El menú, el resumen y la confirmación los arma el código y se le envían directo al cliente.

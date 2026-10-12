@@ -1,9 +1,49 @@
 import { Injectable } from '@nestjs/common';
+import { aCentavos } from '../common/dinero';
 import { PrismaService } from '../prisma/prisma.service';
+import { Catalogo, CategoriaCatalogo } from './catalogo';
+
+/** El menú cambia poco (solo al correr el seed); se guarda en memoria un rato para no consultarlo en cada mensaje. */
+const VIGENCIA_CATALOGO_MS = 60_000;
 
 @Injectable()
 export class MenuService {
+  private readonly cache = new Map<string, { catalogo: Catalogo; expira: number }>();
+
   constructor(private readonly prisma: PrismaService) {}
+
+  async catalogo(restauranteId: string): Promise<Catalogo> {
+    const guardado = this.cache.get(restauranteId);
+    if (guardado && guardado.expira > Date.now()) return guardado.catalogo;
+
+    const menu = await this.obtenerMenu(restauranteId);
+    const categorias: CategoriaCatalogo[] = menu.map((c) => ({
+      nombre: c.nombre,
+      esRollo: c.esRollo,
+      productos: c.productos.map((p) => ({
+        id: p.id,
+        nombre: p.nombre,
+        descripcion: p.descripcion,
+        precio: aCentavos(p.precio),
+        categoria: c.nombre,
+        porConfirmar: p.porConfirmar,
+        grupos: p.grupos.map(({ grupo }) => ({
+          clave: grupo.clave,
+          nombre: grupo.nombre,
+          obligatorio: grupo.obligatorio,
+          opciones: grupo.opciones.map((o) => o.nombre),
+        })),
+        extras: p.extras.map((e) => ({
+          nombre: e.extra.nombre,
+          precio: aCentavos(e.extra.precio),
+          porConfirmar: e.porConfirmar,
+        })),
+      })),
+    }));
+    const catalogo: Catalogo = { categorias, productos: categorias.flatMap((c) => c.productos) };
+    this.cache.set(restauranteId, { catalogo, expira: Date.now() + VIGENCIA_CATALOGO_MS });
+    return catalogo;
+  }
 
   /** Menú activo completo: categorías → productos → grupos obligatorios y extras permitidos. */
   obtenerMenu(restauranteId: string) {
