@@ -1,0 +1,339 @@
+// Mantha — esquema de base de datos multi-restaurante.
+// Toda entidad de negocio cuelga (directa o indirectamente) de un Restaurante.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // pooler de Supabase (?pgbouncer=true)
+  directUrl = env("DIRECT_URL") // conexión directa, usada por las migraciones
+}
+
+// ───────────────────────────── Restaurantes ─────────────────────────────
+
+model Restaurante {
+  id                    String   @id @default(cuid())
+  nombre                String
+  slug                  String   @unique
+  ciudad                String?
+  zonaHoraria           String   @default("America/Mazatlan") @map("zona_horaria")
+  // phone_number_id de WhatsApp Cloud API; identifica al restaurante en el webhook (fase 4)
+  whatsappPhoneNumberId String?  @unique @map("whatsapp_phone_number_id")
+  whatsappNumeroVisible String?  @map("whatsapp_numero_visible")
+  // Hash scrypt de la contraseña del panel de cocina (nunca en texto plano)
+  panelPasswordHash     String   @map("panel_password_hash")
+  costoEnvioDefault     Decimal  @default(50) @map("costo_envio_default") @db.Decimal(10, 2)
+  nombreFlotilla        String?  @map("nombre_flotilla")
+  // Mensaje que reconoce como "vengo de la tienda en línea" (OlaClick u otra)
+  mensajeTiendaEnLinea  String?  @map("mensaje_tienda_en_linea")
+  fuenteMenu            String?  @map("fuente_menu")
+  notas                 String?
+  activo                Boolean  @default(true)
+  // Contador para folios consecutivos por restaurante
+  ultimoFolio           Int      @default(0) @map("ultimo_folio")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  sucursales         Sucursal[]
+  categorias         Categoria[]
+  productos          Producto[]
+  gruposOpciones     GrupoOpciones[]
+  extras             Extra[]
+  conversaciones     Conversacion[]
+  pedidos            Pedido[]
+  mensajesProcesados MensajeProcesado[]
+
+  @@map("restaurantes")
+}
+
+model Sucursal {
+  id            String   @id @default(cuid())
+  restauranteId String   @map("restaurante_id")
+  nombre        String
+  horarioTexto  String   @map("horario_texto") // tal cual se muestra al cliente
+  horaApertura  String   @map("hora_apertura") // "HH:mm" 24 h, zona horaria del restaurante
+  horaCierre    String   @map("hora_cierre") // "HH:mm" 24 h
+  dias          String   @default("Todos los días")
+  telefonos     String[]
+  activa        Boolean  @default(false)
+  // Para asignar pedidos por cercanía cuando haya más de una sucursal activa
+  latitud       Float?
+  longitud      Float?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  restaurante Restaurante @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  pedidos     Pedido[]
+
+  @@unique([restauranteId, nombre])
+  @@map("sucursales")
+}
+
+// ───────────────────────────────── Menú ─────────────────────────────────
+
+model Categoria {
+  id            String   @id @default(cuid())
+  restauranteId String   @map("restaurante_id")
+  nombre        String
+  orden         Int      @default(0)
+  activa        Boolean  @default(true)
+  // Si es true, los productos de esta categoría aceptan los extras para rollos
+  esRollo       Boolean  @default(false) @map("es_rollo")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  restaurante Restaurante @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  productos   Producto[]
+
+  @@unique([restauranteId, nombre])
+  @@index([restauranteId, activa, orden])
+  @@map("categorias")
+}
+
+model Producto {
+  id            String   @id @default(cuid())
+  restauranteId String   @map("restaurante_id")
+  categoriaId   String   @map("categoria_id")
+  nombre        String
+  descripcion   String?
+  precio        Decimal  @db.Decimal(10, 2)
+  activo        Boolean  @default(true)
+  orden         Int      @default(0)
+  porConfirmar  Boolean  @default(false) @map("por_confirmar")
+  nota          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  restaurante Restaurante     @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  categoria   Categoria       @relation(fields: [categoriaId], references: [id])
+  grupos      ProductoGrupo[]
+  extras      ProductoExtra[]
+  pedidoItems PedidoItem[]
+
+  @@unique([restauranteId, nombre])
+  @@index([restauranteId, activo])
+  @@index([categoriaId, orden])
+  @@map("productos")
+}
+
+// Opciones obligatorias sin costo (salsa, proteína, relleno, bebida de la promo…)
+model GrupoOpciones {
+  id            String   @id @default(cuid())
+  restauranteId String   @map("restaurante_id")
+  clave         String // identificador estable del JSON, p. ej. "salsa_alitas_boneless"
+  nombre        String // como se le pregunta al cliente, p. ej. "Salsa"
+  obligatorio   Boolean  @default(true)
+  activo        Boolean  @default(true)
+  porConfirmar  Boolean  @default(false) @map("por_confirmar")
+  nota          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  restaurante Restaurante     @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  opciones    Opcion[]
+  productos   ProductoGrupo[]
+
+  @@unique([restauranteId, clave])
+  @@map("grupos_opciones")
+}
+
+model Opcion {
+  id      String  @id @default(cuid())
+  grupoId String  @map("grupo_id")
+  nombre  String
+  orden   Int     @default(0)
+  activa  Boolean @default(true)
+
+  grupo GrupoOpciones @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+
+  @@unique([grupoId, nombre])
+  @@map("opciones")
+}
+
+model ProductoGrupo {
+  productoId String @map("producto_id")
+  grupoId    String @map("grupo_id")
+  orden      Int    @default(0)
+
+  producto Producto      @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  grupo    GrupoOpciones @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+
+  @@id([productoId, grupoId])
+  @@map("productos_grupos")
+}
+
+// Extras con costo (tampico, gratinado, empanizado…)
+model Extra {
+  id            String   @id @default(cuid())
+  restauranteId String   @map("restaurante_id")
+  nombre        String
+  precio        Decimal  @db.Decimal(10, 2)
+  activo        Boolean  @default(true)
+  orden         Int      @default(0)
+  // Si es true, solo se ofrece en categorías de rollos naturales
+  soloNaturales Boolean  @default(false) @map("solo_naturales")
+  porConfirmar  Boolean  @default(false) @map("por_confirmar")
+  nota          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  restaurante Restaurante     @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  productos   ProductoExtra[]
+
+  @@unique([restauranteId, nombre])
+  @@map("extras")
+}
+
+// Qué extras se pueden agregar a cada producto (fuente de verdad para el bot)
+model ProductoExtra {
+  productoId   String  @map("producto_id")
+  extraId      String  @map("extra_id")
+  porConfirmar Boolean @default(false) @map("por_confirmar")
+
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  extra    Extra    @relation(fields: [extraId], references: [id], onDelete: Cascade)
+
+  @@id([productoId, extraId])
+  @@map("productos_extras")
+}
+
+// ──────────────────────────── Conversaciones ────────────────────────────
+
+enum Canal {
+  whatsapp
+  chat_prueba
+}
+
+enum EstadoConversacion {
+  activa
+  esperando_persona
+  cerrada
+}
+
+model Conversacion {
+  id              String             @id @default(cuid())
+  restauranteId   String             @map("restaurante_id")
+  canal           Canal
+  clienteId       String             @map("cliente_id") // teléfono en WhatsApp, id de sesión en el chat de prueba
+  estado          EstadoConversacion @default(activa)
+  carrito         Json               @default("[]")
+  datosCliente    Json               @default("{}") @map("datos_cliente")
+  historial       Json               @default("[]") // últimos mensajes para dar contexto a Claude
+  ultimoMensajeAt DateTime           @default(now()) @map("ultimo_mensaje_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  restaurante Restaurante @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  pedidos     Pedido[]
+
+  @@unique([restauranteId, canal, clienteId])
+  @@map("conversaciones")
+}
+
+// ─────────────────────────────── Pedidos ────────────────────────────────
+
+enum EstadoPedido {
+  nuevo
+  en_preparacion
+  listo_o_en_camino
+  entregado
+  cancelado
+}
+
+enum TipoEntrega {
+  domicilio
+  recoger
+}
+
+enum FormaPago {
+  efectivo
+  transferencia
+}
+
+model Pedido {
+  id              String       @id @default(cuid())
+  restauranteId   String       @map("restaurante_id")
+  sucursalId      String       @map("sucursal_id")
+  conversacionId  String?      @map("conversacion_id")
+  folio           Int
+  estado          EstadoPedido @default(nuevo)
+  canal           Canal
+  clienteNombre   String       @map("cliente_nombre")
+  clienteTelefono String?      @map("cliente_telefono")
+  tipoEntrega     TipoEntrega  @map("tipo_entrega")
+  subtotal        Decimal      @db.Decimal(10, 2)
+  costoEnvio      Decimal      @default(0) @map("costo_envio") @db.Decimal(10, 2)
+  total           Decimal      @db.Decimal(10, 2)
+  formaPago       FormaPago    @map("forma_pago")
+  pagaCon         Decimal?     @map("paga_con") @db.Decimal(10, 2)
+  cambio          Decimal?     @db.Decimal(10, 2)
+  notas           String?
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  restaurante  Restaurante   @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  sucursal     Sucursal      @relation(fields: [sucursalId], references: [id])
+  conversacion Conversacion? @relation(fields: [conversacionId], references: [id], onDelete: SetNull)
+  items        PedidoItem[]
+  entrega      Entrega?
+
+  @@unique([restauranteId, folio])
+  @@index([restauranteId, estado, createdAt])
+  @@map("pedidos")
+}
+
+// Copia (snapshot) de lo pedido: si después cambia el menú, el pedido no se altera
+model PedidoItem {
+  id             String  @id @default(cuid())
+  pedidoId       String  @map("pedido_id")
+  productoId     String? @map("producto_id")
+  nombre         String
+  cantidad       Int
+  precioUnitario Decimal @map("precio_unitario") @db.Decimal(10, 2)
+  // [{ grupo: "Salsa", opcion: "BBQ" }]
+  opciones       Json    @default("[]")
+  // [{ nombre: "Tampico", precio: 42 }] — precio por unidad del producto
+  extras         Json    @default("[]")
+  importe        Decimal @db.Decimal(10, 2) // (precioUnitario + extras) * cantidad
+  notas          String?
+
+  pedido   Pedido    @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  producto Producto? @relation(fields: [productoId], references: [id], onDelete: SetNull)
+
+  @@map("pedido_items")
+}
+
+// ─────────────────────────────── Entregas ───────────────────────────────
+// Datos de reparto a domicilio, aislados para poder cambiar la logística sin tocar Pedido.
+
+model Entrega {
+  id                 String    @id @default(cuid())
+  pedidoId           String    @unique @map("pedido_id")
+  latitud            Float?
+  longitud           Float?
+  direccion          String?
+  referencias        String?
+  enviadoAFlotillaAt DateTime? @map("enviado_a_flotilla_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  pedido Pedido @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@map("entregas")
+}
+
+// ─────────────────────────────── WhatsApp ───────────────────────────────
+
+// IDs de mensajes de WhatsApp ya procesados, para no responder dos veces (fase 4)
+model MensajeProcesado {
+  id            String   @id // wamid de Meta
+  restauranteId String   @map("restaurante_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  restaurante Restaurante @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@map("mensajes_procesados")
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.DS_Store
+
+# Secretos: nunca subir archivos .env (solo la plantilla)
+.env
+.env.*
+!.env.example

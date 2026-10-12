@@ -1,0 +1,1144 @@
+{
+  "restaurante": {
+    "nombre": "Crunchi Sushi",
+    "slug": "crunchi-sushi",
+    "ciudad": "Culiacán, Sinaloa",
+    "whatsapp_actual": "526675759003",
+    "costo_envio_default": 50,
+    "fuente_menu": "https://crunchisushi.ola.click/products",
+    "nota": "Precios en MXN tomados del menú de OlaClick el 12/10/2026. Los costos marcados como POR CONFIRMAR deben validarse con el restaurante. Por ahora solo está activa la sucursal Plaza Tec de Culiacán."
+  },
+  "sucursales": [
+    {
+      "nombre": "Plaza Tec de Culiacán",
+      "horario": "10:00 am - 11:00 pm",
+      "dias": "Todos los días",
+      "telefonos": [
+        "6675757008",
+        "6675758008"
+      ],
+      "activa": true
+    },
+    {
+      "nombre": "Plaza Punto Valle Alto",
+      "horario": "10:30 am - 11:00 pm",
+      "dias": "Todos los días",
+      "telefonos": [
+        "6675759002",
+        "6675759003"
+      ],
+      "activa": false
+    },
+    {
+      "nombre": "Acropolis Crunchi Sushi Valle Alto",
+      "horario": "12:00 pm - 10:30 pm",
+      "dias": "Todos los días",
+      "telefonos": [
+        "6675758070"
+      ],
+      "activa": false
+    }
+  ],
+  "grupos_opciones": {
+    "salsa_alitas_boneless": {
+      "nombre": "Salsa",
+      "obligatorio": true,
+      "opciones": [
+        "Búfalo",
+        "BBQ",
+        "Mango habanero",
+        "BBQ Hot",
+        "Teriyaki",
+        "BBQ mango Hot"
+      ]
+    },
+    "proteina_res_pollo_camaron": {
+      "nombre": "Ingrediente a elegir",
+      "obligatorio": true,
+      "opciones": [
+        "Res",
+        "Pollo",
+        "Camarón"
+      ]
+    },
+    "proteina_con_cangrejo": {
+      "nombre": "Ingrediente a elegir",
+      "obligatorio": true,
+      "opciones": [
+        "Res",
+        "Pollo",
+        "Camarón",
+        "Cangrejo"
+      ]
+    },
+    "proteina_salteado": {
+      "nombre": "Ingrediente a elegir",
+      "obligatorio": true,
+      "opciones": [
+        "Res",
+        "Pollo",
+        "Camarón"
+      ],
+      "nota": "POR CONFIRMAR: opciones exactas de proteína para platillos salteados"
+    },
+    "relleno_gyoza": {
+      "nombre": "Relleno",
+      "obligatorio": true,
+      "opciones": [
+        "Cerdo",
+        "Camarón"
+      ]
+    },
+    "alitas_o_boneless": {
+      "nombre": "Elige",
+      "obligatorio": true,
+      "opciones": [
+        "Alitas",
+        "Boneless"
+      ]
+    },
+    "regalo_kids": {
+      "nombre": "Acompañado de",
+      "obligatorio": true,
+      "opciones": [
+        "Huevo kids",
+        "Bolsa kids (dulces, galleta y regalo sorpresa)"
+      ]
+    },
+    "bebida_promo": {
+      "nombre": "Bebida incluida",
+      "obligatorio": true,
+      "opciones": [
+        "1 litro de té",
+        "2 vasos de té con refill"
+      ]
+    }
+  },
+  "extras_para_rollos": {
+    "nota": "Se pueden agregar a cualquier rollo. Para las promociones se asume el mismo precio (POR CONFIRMAR).",
+    "opciones": [
+      {
+        "nombre": "Empanizado extra (rollos naturales)",
+        "precio": 19
+      },
+      {
+        "nombre": "Empanizado en moneda",
+        "precio": 39
+      },
+      {
+        "nombre": "Gratinado",
+        "precio": 39
+      },
+      {
+        "nombre": "Tampico",
+        "precio": 42
+      },
+      {
+        "nombre": "Tampico spicy",
+        "precio": 46
+      },
+      {
+        "nombre": "Aguacate",
+        "precio": 32
+      },
+      {
+        "nombre": "Ingrediente extra carnes (res, pollo o tocino)",
+        "precio": 32
+      },
+      {
+        "nombre": "Ingrediente extra mariscos (camarón, salmón, pulpo, atún o surimi)",
+        "precio": 39
+      }
+    ]
+  },
+  "categorias": [
+    {
+      "nombre": "Promociones",
+      "productos": [
+        {
+          "nombre": "Promo Guamúchil",
+          "precio": 239,
+          "descripcion": "2 Guamúchil naturales (Philadelphia, pepino y cangrejo con topping de tampico y aguacate, salsa de anguila) + bebida.",
+          "grupos": [
+            "bebida_promo"
+          ],
+          "extras_permitidos": [
+            "Empanizado extra (rollos naturales)"
+          ]
+        },
+        {
+          "nombre": "Promo Cordon Blue",
+          "precio": 239,
+          "descripcion": "2 Cordón blue empanizados (pepino, aguacate, pollo y tocino; por fuera mix de Philadelphia y queso chihuahua) + bebida.",
+          "grupos": [
+            "bebida_promo"
+          ],
+          "extras_permitidos": [
+            "Tampico",
+            "Gratinado"
+          ]
+        },
+        {
+          "nombre": "Promo Mar y Tierra",
+          "precio": 239,
+          "descripcion": "2 Mar y tierra empanizados (Philadelphia, pepino, aguacate, res y camarón) + bebida.",
+          "grupos": [
+            "bebida_promo"
+          ],
+          "extras_permitidos": [
+            "Tampico",
+            "Gratinado"
+          ]
+        },
+        {
+          "nombre": "Promo Serra-nito",
+          "precio": 249,
+          "descripcion": "2 Serranitos empanizados (Philadelphia, pepino, aguacate y pollo con gratinado de tocino y serrano) + bebida.",
+          "grupos": [
+            "bebida_promo"
+          ],
+          "extras_permitidos": [
+            "Tampico"
+          ]
+        },
+        {
+          "nombre": "Promo Crunchy Chicken",
+          "precio": 249,
+          "descripcion": "2 Crunchy chicken empanizados (Philadelphia, pepino, aguacate y tocino con topping Crunchi chicken) + bebida.",
+          "grupos": [
+            "bebida_promo"
+          ],
+          "extras_permitidos": [
+            "Tampico"
+          ]
+        },
+        {
+          "nombre": "Promo Boneless",
+          "precio": 259,
+          "descripcion": "2 órdenes de boneless con papas y vegetales + té helado 1L.",
+          "grupos": [
+            "salsa_alitas_boneless"
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "Charolas",
+      "productos": [
+        {
+          "nombre": "Charola Wing's",
+          "precio": 469,
+          "descripcion": "Mar y Tierra empanizado, Cordon Blue empanizado, orden de alitas o boneless, dedos de queso, papas a la francesa, vegetales y té 1L.",
+          "grupos": [
+            "alitas_o_boneless",
+            "salsa_alitas_boneless"
+          ]
+        },
+        {
+          "nombre": "Charola Familiar",
+          "precio": 499,
+          "descripcion": "Mar y Tierra (empanizado), Cordon Blue (empanizado), Guamúchil (natural), orden de boneless, papas a la francesa y té 1L.",
+          "grupos": [
+            "salsa_alitas_boneless"
+          ]
+        },
+        {
+          "nombre": "Charola Clásica",
+          "precio": 549,
+          "descripcion": "Rollos Crunchy Chicken, Tres Quesos, Culichi y Señorita + té helado 1L."
+        },
+        {
+          "nombre": "Charola Patrona",
+          "precio": 699,
+          "descripcion": "Yer Crunchi (empanizado y horneado), Salvaje Hot (empanizado y horneado), Señor Arturo (empanizado), orden de gyozas, orden de Eby Hot y té 1L."
+        }
+      ]
+    },
+    {
+      "nombre": "Tostadas y más",
+      "productos": [
+        {
+          "nombre": "Tostada Roka",
+          "precio": 119,
+          "descripcion": "Aguacate en cubos y camarones roca con poro frito, salsa de aguachile y mix marisquero."
+        },
+        {
+          "nombre": "Tostada Toro",
+          "precio": 116,
+          "descripcion": "Aguacate y atún fresco en cubitos, salsa de aguachile y mix marisquero."
+        },
+        {
+          "nombre": "Tostada Aguachile",
+          "precio": 99,
+          "descripcion": "Aguachile de camarón y aguacate hecho al momento."
+        },
+        {
+          "nombre": "Tostada Tuna",
+          "precio": 112,
+          "descripcion": "Ensalada tradicional y aguacate con atún y camarón cocido."
+        },
+        {
+          "nombre": "Tostada Tropical",
+          "precio": 119,
+          "descripcion": "Aguacate, mango y atún fresco en cubitos."
+        },
+        {
+          "nombre": "Tostada Sinaloense",
+          "precio": 99,
+          "descripcion": "Ensalada tradicional y aguacate con camarón curtido al momento."
+        },
+        {
+          "nombre": "Tostada Culichi",
+          "precio": 109,
+          "descripcion": "Aguacate y camarón en cubitos con cebolla morada y cilantro."
+        },
+        {
+          "nombre": "Tostada Mango Aguachile",
+          "precio": 112,
+          "descripcion": "Aguachile de camarón, aguacate y mango con espejo de mango habanero."
+        },
+        {
+          "nombre": "Camarones Roca (16 pz)",
+          "precio": 199,
+          "descripcion": "Camarones capeados en salsa cremosa ligeramente picante sobre arroz y lechuga."
+        },
+        {
+          "nombre": "Montadito de Camarón (5 pz)",
+          "precio": 122,
+          "descripcion": "Camarones empanizados con Philadelphia y topping de tampico-kanikama-camarón sobre arroz."
+        },
+        {
+          "nombre": "Camarones Eby Hot (10 pz)",
+          "precio": 149,
+          "descripcion": "Camarones empanizados con Philadelphia, con arroz blanco."
+        },
+        {
+          "nombre": "Camarones Bacon (10 pz)",
+          "precio": 179,
+          "descripcion": "Camarones rellenos de Philadelphia, empanizados y envueltos en tocino, con arroz y ranch."
+        },
+        {
+          "nombre": "Camarones Empanizados orden (15 pz)",
+          "precio": 179,
+          "descripcion": "Camarones empanizados con arroz y zanahoria, salsa de jamaica."
+        }
+      ]
+    },
+    {
+      "nombre": "Entradas",
+      "productos": [
+        {
+          "nombre": "Dedos de Queso",
+          "precio": 122,
+          "descripcion": "Dedos de queso empanizados con salsa sweet chili."
+        },
+        {
+          "nombre": "Spring Roll",
+          "precio": 149,
+          "descripcion": "Rollitos primavera de Philadelphia, queso chihuahua y camarón."
+        },
+        {
+          "nombre": "Chile Horneado (1 pz)",
+          "precio": 99,
+          "descripcion": "Philadelphia, tampico, res, pollo y chile caribe, gratinado con tocino y serrano."
+        },
+        {
+          "nombre": "Chilito Especial (1 pz)",
+          "precio": 99,
+          "descripcion": "Chile caribe capeado relleno de Philadelphia, chihuahua, tampico spicy, res, pollo y camarón, con arroz."
+        },
+        {
+          "nombre": "Chile Relleno (1 pz)",
+          "precio": 89,
+          "descripcion": "Chile caribe capeado relleno de Philadelphia, chihuahua y un ingrediente a elegir, con arroz.",
+          "grupos": [
+            "proteina_res_pollo_camaron"
+          ]
+        },
+        {
+          "nombre": "Hot Bites (1 pz)",
+          "precio": 109,
+          "descripcion": "Chile caribe capeado relleno, envuelto en tocino, con arroz.",
+          "grupos": [
+            "proteina_res_pollo_camaron"
+          ]
+        },
+        {
+          "nombre": "Gyoza (7 pz)",
+          "precio": 129,
+          "descripcion": "Empanadillas hechas en casa, fritas.",
+          "grupos": [
+            "relleno_gyoza"
+          ]
+        },
+        {
+          "nombre": "Alitas (350 g)",
+          "precio": 179,
+          "descripcion": "Alitas fritas en tu salsa favorita con papas y vegetales.",
+          "grupos": [
+            "salsa_alitas_boneless"
+          ]
+        },
+        {
+          "nombre": "Boneless",
+          "precio": 156,
+          "descripcion": "Orden de boneless con papas y vegetales.",
+          "grupos": [
+            "salsa_alitas_boneless"
+          ]
+        },
+        {
+          "nombre": "Brochetas Mixtas Empanizadas (3 pz)",
+          "precio": 139,
+          "descripcion": "Pollo, queso y camarón, con arroz."
+        },
+        {
+          "nombre": "Brochetas de Pollo Empanizado (2 pz)",
+          "precio": 92,
+          "descripcion": "Con arroz blanco."
+        },
+        {
+          "nombre": "Papas a la Francesa (330 g)",
+          "precio": 86,
+          "descripcion": "Con salsa capsu y ranch."
+        }
+      ]
+    },
+    {
+      "nombre": "Empanizados",
+      "productos": [
+        {
+          "nombre": "Mar y Tierra",
+          "precio": 139,
+          "descripcion": "Philadelphia, pepino, aguacate, res y camarón."
+        },
+        {
+          "nombre": "Tres Quesos",
+          "precio": 156,
+          "descripcion": "Pepino, aguacate, res y camarón; por fuera Philadelphia y queso americano; topping gratinado."
+        },
+        {
+          "nombre": "Cordon Blue",
+          "precio": 146,
+          "descripcion": "Philadelphia, pepino, aguacate, pollo y tocino; por fuera Philadelphia y chihuahua."
+        },
+        {
+          "nombre": "Camarón Blue",
+          "precio": 149,
+          "descripcion": "Philadelphia, pepino, aguacate, camarón y tocino; por fuera Philadelphia y chihuahua."
+        },
+        {
+          "nombre": "El Inge",
+          "precio": 172,
+          "descripcion": "Res y pollo; gratinado con tocino y serrano, coronado con tampico."
+        },
+        {
+          "nombre": "Roka and Roll",
+          "precio": 182,
+          "descripcion": "Camarón y cangrejo, forrado de aguacate con topping de camarones roka."
+        },
+        {
+          "nombre": "Norteño",
+          "precio": 169,
+          "descripcion": "Camarón empanizado; topping de quesos gratinados con res, tocino y serrano."
+        },
+        {
+          "nombre": "Crunchy Chicken",
+          "precio": 149,
+          "descripcion": "Tocino; topping de pollo crispy con salsa de anguila y BBQ."
+        },
+        {
+          "nombre": "Mechudo",
+          "precio": 179,
+          "descripcion": "Res; topping de kanikama spicy con camarón empanizado."
+        },
+        {
+          "nombre": "Super Chon",
+          "precio": 169,
+          "descripcion": "Res y camarón; por fuera Philadelphia, chihuahua y surimi; topping de tampico."
+        },
+        {
+          "nombre": "Coqueto",
+          "precio": 166,
+          "descripcion": "Chile caribe y res; tampico spicy coronado con pollo Crunchi."
+        },
+        {
+          "nombre": "Señor Arturo",
+          "precio": 186,
+          "descripcion": "Res y tocino; quesos gratinados, tampico, camarones fritos y aguacate."
+        },
+        {
+          "nombre": "Culichi",
+          "precio": 166,
+          "descripcion": "Camarón; topping de tampico y aguacate con salsa de anguila."
+        },
+        {
+          "nombre": "Supremo",
+          "precio": 169,
+          "descripcion": "Res, pollo y camarón; queso gratinado con tocino y serrano."
+        },
+        {
+          "nombre": "ZP",
+          "precio": 166,
+          "descripcion": "Res; queso gratinado con pollo crispy y aguacate."
+        },
+        {
+          "nombre": "Uno+Uno",
+          "precio": 179,
+          "descripcion": "Res, tocino y 3 quesos, empanizado en moneda, topping de tampico."
+        },
+        {
+          "nombre": "Dina-mita",
+          "precio": 169,
+          "descripcion": "Res y tocino; tampico con aderezo especial y camarones fritos."
+        },
+        {
+          "nombre": "Oishi",
+          "precio": 179,
+          "descripcion": "Camarón; topping de kanikama con aguacate en cubitos."
+        },
+        {
+          "nombre": "Tori Bacon",
+          "precio": 169,
+          "descripcion": "Chile caribe, res y tocino; topping de tampico."
+        },
+        {
+          "nombre": "Serra-nito",
+          "precio": 149,
+          "descripcion": "Ingrediente a elegir; queso gratinado con tocino y serrano.",
+          "grupos": [
+            "proteina_con_cangrejo"
+          ]
+        },
+        {
+          "nombre": "Dragon Roll",
+          "precio": 169,
+          "descripcion": "Chile caribe, res y pollo, forrado de aguacate, topping de tampico."
+        }
+      ]
+    },
+    {
+      "nombre": "Empanizados con queso spicy",
+      "productos": [
+        {
+          "nombre": "Piruje Roll",
+          "precio": 176,
+          "descripcion": "Pollo y tocino; queso gratinado spicy con pollo crunch y aguacate."
+        },
+        {
+          "nombre": "Ranchero Bravo",
+          "precio": 196,
+          "descripcion": "Camarón y tocino; queso gratinado spicy con arrachera y serrano."
+        },
+        {
+          "nombre": "Anapolis",
+          "precio": 169,
+          "descripcion": "Res y camarón; queso gratinado spicy con tocino y serrano."
+        },
+        {
+          "nombre": "Crunch",
+          "precio": 179,
+          "descripcion": "Res y chile caribe; queso gratinado spicy con aguacate y camarones empanizados."
+        },
+        {
+          "nombre": "Torito Roll",
+          "precio": 166,
+          "descripcion": "Camarón; queso gratinado spicy con camarones empanizados y serrano."
+        }
+      ]
+    },
+    {
+      "nombre": "Empanizados en tocino",
+      "productos": [
+        {
+          "nombre": "Bacon Cheese",
+          "precio": 179,
+          "descripcion": "Res y pollo, forrado de tocino, topping gratinado."
+        },
+        {
+          "nombre": "Eby Bacon",
+          "precio": 189,
+          "descripcion": "Res, forrado de tocino, mix de quesos con tampico y camarones fritos."
+        },
+        {
+          "nombre": "Bacon Especial",
+          "precio": 186,
+          "descripcion": "Camarón, forrado de tocino, mix de quesos con res frita y aguacate."
+        }
+      ]
+    },
+    {
+      "nombre": "Empanizados en alga",
+      "productos": [
+        {
+          "nombre": "Kraken Roll",
+          "precio": 189,
+          "descripcion": "Camarón y tampico; alga capeada con calamar crunchi y callo de almeja."
+        },
+        {
+          "nombre": "Perla Negra",
+          "precio": 169,
+          "descripcion": "Res; alga capeada con tampico spicy y camarones empanizados."
+        },
+        {
+          "nombre": "Marea Negra",
+          "precio": 186,
+          "descripcion": "Camarón; alga capeada con kanikama spicy y atún."
+        }
+      ]
+    },
+    {
+      "nombre": "Naturales",
+      "productos": [
+        {
+          "nombre": "Kany Light",
+          "precio": 166,
+          "descripcion": "Tampico, Philadelphia, aguacate, kanikama y un ingrediente a elegir, envuelto en pepino.",
+          "grupos": [
+            "proteina_con_cangrejo"
+          ]
+        },
+        {
+          "nombre": "Kuko Roll",
+          "precio": 179,
+          "descripcion": "Envuelto en pepino, coronado con kanikama spicy y camarones empanizados."
+        },
+        {
+          "nombre": "La Playita",
+          "precio": 189,
+          "descripcion": "Envuelto en pepino con topping de aguachile de camarón."
+        },
+        {
+          "nombre": "Tunita",
+          "precio": 199,
+          "descripcion": "Pulpo y camarón, envuelto en pepino con aguachile de atún fresco."
+        },
+        {
+          "nombre": "Guamuchilito",
+          "precio": 169,
+          "descripcion": "Cangrejo, pulpo y camarón; topping de tampico y aguacate."
+        },
+        {
+          "nombre": "Tokio Roll",
+          "precio": 162,
+          "descripcion": "Camarón, forrado de aguacate, tampico spicy y camarones empanizados."
+        },
+        {
+          "nombre": "Señorita",
+          "precio": 159,
+          "descripcion": "Cangrejo, forrado de aguacate, tampico y camarones empanizados."
+        },
+        {
+          "nombre": "Guerra",
+          "precio": 162,
+          "descripcion": "Camarones empanizados; topping de tampico spicy."
+        },
+        {
+          "nombre": "Isla Bonita",
+          "precio": 176,
+          "descripcion": "Camarón; topping de kanikama y camarones empanizados."
+        },
+        {
+          "nombre": "Chicharoll",
+          "precio": 166,
+          "descripcion": "Camarón, forrado de ajonjolí, tampico spicy con chicharrón de salmón."
+        },
+        {
+          "nombre": "Camaronsito",
+          "precio": 179,
+          "descripcion": "Camarón; topping de kanikama y camarones empanizados."
+        },
+        {
+          "nombre": "Patrón",
+          "precio": 182,
+          "descripcion": "Camarón empanizado; kanikama, callo spicy y camarones empanizados."
+        },
+        {
+          "nombre": "Enojayo",
+          "precio": 169,
+          "descripcion": "Camarón y salmón; tampico spicy con camarones empanizados."
+        },
+        {
+          "nombre": "Sunset Roll",
+          "precio": 172,
+          "descripcion": "Ingrediente a elegir; mitad forrado de aguacate y mitad de camarón, tampico y masago.",
+          "grupos": [
+            "proteina_con_cangrejo"
+          ]
+        },
+        {
+          "nombre": "Emperador Roka",
+          "precio": 189,
+          "descripcion": "Recomendación de la casa: por fuera ajonjolí con topping de camarones roka."
+        },
+        {
+          "nombre": "Dulce Amor",
+          "precio": 199,
+          "descripcion": "Camarón, forrado de salmón, kanikama spicy y atún fresco."
+        },
+        {
+          "nombre": "Masago Especial",
+          "precio": 192,
+          "descripcion": "Camarón y pulpo, envuelto en masago con calamar capeado spicy."
+        },
+        {
+          "nombre": "Avocado Eby",
+          "precio": 166,
+          "descripcion": "Forrado de aguacate, tampico spicy con camarones Eby Hot."
+        },
+        {
+          "nombre": "Orange Taiguer",
+          "precio": 186,
+          "descripcion": "Camarón, envuelto en masago con calamar capeado spicy."
+        }
+      ]
+    },
+    {
+      "nombre": "Horneados",
+      "productos": [
+        {
+          "nombre": "Salmoncito Hot",
+          "precio": 199,
+          "descripcion": "Camarón, forrado de salmón, kanikama, natural horneado."
+        },
+        {
+          "nombre": "Acropolis Hot",
+          "precio": 182,
+          "descripcion": "Res y pollo, forrado de tocino, pasta de quesos con camarón."
+        },
+        {
+          "nombre": "Avocado Good",
+          "precio": 172,
+          "descripcion": "Forrado de aguacate, mix de quesos con tocino y camarón, natural horneado."
+        },
+        {
+          "nombre": "Lava Hot",
+          "precio": 186,
+          "descripcion": "Res; gratinado volcánico con camarones fritos, empanizado horneado."
+        },
+        {
+          "nombre": "Yer-Crunchi",
+          "precio": 179,
+          "descripcion": "Res y tocino; topping de Philadelphia, chihuahua, res y tocino, empanizado horneado."
+        },
+        {
+          "nombre": "Salvaje Hot",
+          "precio": 176,
+          "descripcion": "Res, pollo y camarón; chihuahua con tampico y serrano, empanizado horneado."
+        },
+        {
+          "nombre": "Jalapeño Hot",
+          "precio": 169,
+          "descripcion": "Res, pollo y tocino; gratinado con chihuahua y serrano."
+        },
+        {
+          "nombre": "Carnívoro",
+          "precio": 182,
+          "descripcion": "Pollo y tocino; quesos gouda y chihuahua con res frita."
+        },
+        {
+          "nombre": "Picosito Hot",
+          "precio": 166,
+          "descripcion": "Res; gratinado con camarones fritos, tocino y serrano, empanizado horneado."
+        },
+        {
+          "nombre": "Krack Hot",
+          "precio": 159,
+          "descripcion": "Dedos de queso empanizados y res, topping de tocino, empanizado horneado."
+        },
+        {
+          "nombre": "Avocado Hot",
+          "precio": 166,
+          "descripcion": "Res, forrado de aguacate, Philadelphia, tocino y camarón, empanizado horneado."
+        },
+        {
+          "nombre": "La Vaquita",
+          "precio": 159,
+          "descripcion": "Res y tocino; Philadelphia, chihuahua y pollo con ranch y BBQ, empanizado horneado."
+        },
+        {
+          "nombre": "Pecado Hot",
+          "precio": 169,
+          "descripcion": "Pollo y tocino; Philadelphia, chihuahua y aderezo volcano con res y serrano."
+        },
+        {
+          "nombre": "Hong Kong",
+          "precio": 179,
+          "descripcion": "Res, pollo y tocino; tampico spicy con chihuahua y camarones, empanizado horneado."
+        }
+      ]
+    },
+    {
+      "nombre": "Arroces",
+      "productos": [
+        {
+          "nombre": "Yakimeshi Arrachera",
+          "precio": 186,
+          "descripcion": "Con pollo y tocino, coronado con tampico, Philadelphia, aguacate y arrachera."
+        },
+        {
+          "nombre": "Yakimeshi Acropolis",
+          "precio": 179,
+          "descripcion": "Con pollo, tocino y gratinado, coronado con 9 camarones fritos."
+        },
+        {
+          "nombre": "Yakimeshi Crunchy",
+          "precio": 169,
+          "descripcion": "Con pollo y tocino, coronado con pollo crunch en salsa sweet BBQ."
+        },
+        {
+          "nombre": "Yakimeshi Especial",
+          "precio": 176,
+          "descripcion": "Con pollo y tocino, coronado con 8 camarones empanizados."
+        },
+        {
+          "nombre": "Gohan Especial",
+          "precio": 169,
+          "descripcion": "Arroz con tampico, mix de res, pollo y camarones fritos."
+        },
+        {
+          "nombre": "Gohan Crunch",
+          "precio": 156,
+          "descripcion": "Arroz con tampico y pollo crunch en aderezo especial."
+        },
+        {
+          "nombre": "Gohan Crispy",
+          "precio": 149,
+          "descripcion": "Arroz con tampico, cebollita y pollo crispy."
+        },
+        {
+          "nombre": "Gohan Kany",
+          "precio": 186,
+          "descripcion": "Arroz con kanikama, camarones fritos y empanizados con salmón."
+        },
+        {
+          "nombre": "Bomba Especial",
+          "precio": 169,
+          "descripcion": "Arroz relleno de res, pollo, camarón y Philadelphia con gratinado."
+        },
+        {
+          "nombre": "La Bomba",
+          "precio": 149,
+          "descripcion": "Arroz con tampico, Philadelphia, res, pollo y tocino."
+        }
+      ]
+    },
+    {
+      "nombre": "Platillos",
+      "productos": [
+        {
+          "nombre": "Teriyaki Crunch",
+          "precio": 239,
+          "descripcion": "Pollo crunch con camarones, vegetales y sopa udon, con arroz."
+        },
+        {
+          "nombre": "Salteado Oriental",
+          "precio": 219,
+          "descripcion": "Ingrediente a elegir salteado con vegetales, con arroz.",
+          "grupos": [
+            "proteina_salteado"
+          ]
+        },
+        {
+          "nombre": "Crispy BBQ Hot",
+          "precio": 219,
+          "descripcion": "Pollo crunch en salsa BBQ hot, con arroz."
+        },
+        {
+          "nombre": "Orange Crispy Chicken",
+          "precio": 199,
+          "descripcion": "Pollo crunch con salsa orange chili y naranja, con arroz."
+        },
+        {
+          "nombre": "Teriyaki Crispy",
+          "precio": 219,
+          "descripcion": "Pollo crunch con vegetales y cacahuate, con arroz."
+        },
+        {
+          "nombre": "Combinación Acropolis",
+          "precio": 219,
+          "descripcion": "Ingrediente a elegir con vegetales y nuez de la India, con arroz.",
+          "grupos": [
+            "proteina_salteado"
+          ]
+        },
+        {
+          "nombre": "Tery-Thai de Camarón",
+          "precio": 239,
+          "descripcion": "Camarones con vegetales, cacahuate y chile thai, con arroz."
+        },
+        {
+          "nombre": "Thai Orange Crispy",
+          "precio": 219,
+          "descripcion": "Pollo crunch con vegetales y chile thai, con arroz."
+        },
+        {
+          "nombre": "Teriyaki",
+          "precio": 209,
+          "descripcion": "Ingrediente a elegir con vegetales, con arroz.",
+          "grupos": [
+            "proteina_salteado"
+          ]
+        },
+        {
+          "nombre": "Pollo con Brócoli",
+          "precio": 199,
+          "descripcion": "Pollo crunch con brócoli en salsa teriyaki, con arroz."
+        },
+        {
+          "nombre": "Yaki Udon",
+          "precio": 229,
+          "descripcion": "Pollo crunch con vegetales y sopa udon, con arroz."
+        },
+        {
+          "nombre": "Tepanyaki",
+          "precio": 209,
+          "descripcion": "Ingrediente a elegir con vegetales, con arroz.",
+          "grupos": [
+            "proteina_salteado"
+          ]
+        },
+        {
+          "nombre": "Res y Teriyaki",
+          "precio": 219,
+          "descripcion": "Res con vegetales y sopa udon, con arroz."
+        }
+      ]
+    },
+    {
+      "nombre": "Menú Kids",
+      "productos": [
+        {
+          "nombre": "Sushi Kids",
+          "precio": 149,
+          "descripcion": "Mar y tierra kids sin alga, papas, gelatina y té kids.",
+          "grupos": [
+            "regalo_kids"
+          ]
+        },
+        {
+          "nombre": "Boneless Kids",
+          "precio": 149,
+          "descripcion": "Boneless BBQ con papas, gelatina y té kids.",
+          "grupos": [
+            "regalo_kids"
+          ]
+        },
+        {
+          "nombre": "Brochetas Kids",
+          "precio": 144,
+          "descripcion": "2 brochetas de pollo, papas, gelatina y té kids.",
+          "grupos": [
+            "regalo_kids"
+          ]
+        },
+        {
+          "nombre": "Dedi Kids",
+          "precio": 144,
+          "descripcion": "Mini yakimeshi, deditos de queso, papas, gelatina y té kids.",
+          "grupos": [
+            "regalo_kids"
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "Postres",
+      "productos": [
+        {
+          "nombre": "Flan Casero",
+          "precio": 79
+        },
+        {
+          "nombre": "Suspiro de Fresa",
+          "precio": 89
+        },
+        {
+          "nombre": "Brownie de Chocolate",
+          "precio": 89
+        },
+        {
+          "nombre": "Panqué de Zanahoria",
+          "precio": 89
+        },
+        {
+          "nombre": "Suspiro de Plátano",
+          "precio": 89
+        }
+      ]
+    },
+    {
+      "nombre": "Bebidas",
+      "productos": [
+        {
+          "nombre": "Té Helado (refill)",
+          "precio": 46,
+          "descripcion": "Té de jazmín con toque de oolong. Refill solo en bebidas personales."
+        },
+        {
+          "nombre": "Fresa Limón (refill)",
+          "precio": 52
+        },
+        {
+          "nombre": "Limonada (refill)",
+          "precio": 49
+        },
+        {
+          "nombre": "Té de Jamaica (refill)",
+          "precio": 49
+        },
+        {
+          "nombre": "Agua Ciel 600 ml",
+          "precio": 33
+        },
+        {
+          "nombre": "Coca-Cola 355 ml",
+          "precio": 44
+        },
+        {
+          "nombre": "Topo Chico",
+          "precio": 46
+        },
+        {
+          "nombre": "Tonicol 600 ml",
+          "precio": 44
+        },
+        {
+          "nombre": "Squirt 600 ml",
+          "precio": 42
+        }
+      ]
+    },
+    {
+      "nombre": "Extras",
+      "productos": [
+        {
+          "nombre": "Ingrediente extra (carnes)",
+          "precio": 32,
+          "descripcion": "Res, pollo o tocino (40 g)."
+        },
+        {
+          "nombre": "Ingrediente extra (mariscos)",
+          "precio": 39,
+          "descripcion": "Camarón, salmón, pulpo, atún o surimi (40 g)."
+        },
+        {
+          "nombre": "Empanizado extra",
+          "precio": 19,
+          "descripcion": "Para rollos naturales."
+        },
+        {
+          "nombre": "Empanizado en moneda",
+          "precio": 39,
+          "descripcion": "Empanizado rueda por rueda."
+        },
+        {
+          "nombre": "Jugo aguachile solo",
+          "precio": 29
+        },
+        {
+          "nombre": "Jugo aguachile con pepino",
+          "precio": 39
+        },
+        {
+          "nombre": "Jugo aguachile con camarón",
+          "precio": 49
+        },
+        {
+          "nombre": "Soya extra (4 oz)",
+          "precio": 19
+        },
+        {
+          "nombre": "Salsa o aderezo extra (1 oz)",
+          "precio": 12,
+          "descripcion": "Anguila, sriracha, mayonesa o chipotle."
+        },
+        {
+          "nombre": "Desechable para llevar extra",
+          "precio": 12
+        }
+      ]
+    },
+    {
+      "nombre": "Toppings para tu sushi",
+      "productos": [
+        {
+          "nombre": "Gratinado topping",
+          "precio": 39
+        },
+        {
+          "nombre": "Kanikama spicy topping",
+          "precio": 69
+        },
+        {
+          "nombre": "Tampico topping",
+          "precio": 42
+        },
+        {
+          "nombre": "Tampico spicy topping",
+          "precio": 46
+        },
+        {
+          "nombre": "Aguacate topping",
+          "precio": 32
+        },
+        {
+          "nombre": "Camarón spicy topping",
+          "precio": 69
+        },
+        {
+          "nombre": "Gratinado Anapolis topping",
+          "precio": 49
+        },
+        {
+          "nombre": "Guamuchilito topping",
+          "precio": 56
+        },
+        {
+          "nombre": "Crunchi Chicken topping",
+          "precio": 44
+        },
+        {
+          "nombre": "Norteño topping",
+          "precio": 66
+        },
+        {
+          "nombre": "Yer Crunchi topping",
+          "precio": 72
+        },
+        {
+          "nombre": "Salvaje topping",
+          "precio": 66
+        },
+        {
+          "nombre": "Avocado topping",
+          "precio": 62
+        },
+        {
+          "nombre": "Kraken topping",
+          "precio": 82
+        },
+        {
+          "nombre": "Pecado topping",
+          "precio": 66
+        },
+        {
+          "nombre": "Dinamita topping",
+          "precio": 59
+        },
+        {
+          "nombre": "Picosito topping",
+          "precio": 66
+        },
+        {
+          "nombre": "Señor Arturo topping",
+          "precio": 79
+        },
+        {
+          "nombre": "Masago topping",
+          "precio": 49
+        }
+      ]
+    }
+  ]
+}
