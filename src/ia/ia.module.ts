@@ -7,6 +7,6 @@ import { IaService } from './ia.service';
 @Module({
   imports: [EntregasModule, PedidosModule],
   providers: [IaService, HerramientasService],
-  exports: [IaService],
+  exports: [IaService, HerramientasService],
 })
 export class IaModule {}

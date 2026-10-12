@@ -6,7 +6,8 @@ import { buscar } from '../common/busqueda';
 import { aCentavos, formatearDinero } from '../common/dinero';
 import { ItemCarrito } from '../conversaciones/estado';
 import { EntregasService } from '../entregas/entregas.service';
-import { ProductoCatalogo } from '../menu/catalogo';
+import { CategoriaCatalogo, ProductoCatalogo } from '../menu/catalogo';
+import { LIMITES, MensajeEntrante, recortar, Respuesta, RespuestaLista } from '../nucleo/tipos';
 import { PedidosService } from '../pedidos/pedidos.service';
 import { calcularResumen, firmarResumen, importeItem, Resumen, textoLineas, textoTotales } from '../pedidos/resumen';
 import { ContextoTurno } from './contexto';
@@ -23,7 +24,8 @@ const texto = (max = 200) => z.string().trim().min(1).max(max);
 
 const argumentos = {
   mostrar_categorias: z.object({}),
-  mostrar_productos: z.object({ categoria: texto() }),
+  enviar_menu_completo: z.object({}),
+  mostrar_productos: z.object({ categoria: texto(), pagina: z.number().int().min(1).max(20).default(1) }),
   agregar_producto: z.object({
     nombre: texto(),
     cantidad: z.number().int().min(1).max(50).default(1),
@@ -38,7 +40,19 @@ const argumentos = {
       cantidad: z.number().int().min(1).max(50).optional(),
     })
     .refine((a) => a.nombre || a.id_renglon, 'Indica nombre o id_renglon'),
+  editar_producto: z
+    .object({
+      nombre: z.string().trim().max(200).optional(),
+      id_renglon: z.string().trim().max(20).optional(),
+      opciones: z.array(z.object({ grupo: z.string().trim().max(100).default(''), opcion: texto() })).max(10).default([]),
+      notas: z.string().trim().max(200).optional(),
+    })
+    .refine((a) => a.nombre || a.id_renglon, 'Indica nombre o id_renglon'),
   ver_carrito: z.object({}),
+  preguntar_con_botones: z.object({
+    pregunta: texto(300),
+    opciones: z.array(texto(LIMITES.tituloBoton)).min(2).max(LIMITES.botones),
+  }),
   guardar_datos_cliente: z.object({
     nombre: z.string().trim().min(1).max(100).optional(),
     tipo_entrega: z.enum(['domicilio', 'recoger']).optional(),
@@ -59,16 +73,26 @@ export const DEFINICIONES_HERRAMIENTAS: Anthropic.Tool[] = [
   {
     name: 'mostrar_categorias',
     description:
-      'Envía al cliente la lista de categorías del menú. Úsala cuando pida ver el menú o no sepa qué pedir.',
+      'Envía al cliente el menú como lista para tocar (categorías → productos). Úsala cuando pida ver el menú o no sepa qué pedir.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'enviar_menu_completo',
+    description:
+      'Envía al cliente el menú completo para verlo con calma (link a la tienda en línea con fotos o, si no hay, un PDF). ' +
+      'Úsala cuando pida el menú en PDF, con fotos, como archivo, el link o "el menú completo".',
     input_schema: { type: 'object', properties: {} },
   },
   {
     name: 'mostrar_productos',
     description:
-      'Envía al cliente los productos de una categoría con sus precios. También te devuelve descripciones, opciones y extras de cada producto.',
+      'Envía al cliente los productos de una categoría (lista para tocar, con precios). También te devuelve descripciones, opciones y extras de cada producto.',
     input_schema: {
       type: 'object',
-      properties: { categoria: { type: 'string', description: 'Nombre de la categoría, como la escribió el cliente' } },
+      properties: {
+        categoria: { type: 'string', description: 'Nombre de la categoría, como la escribió el cliente' },
+        pagina: { type: 'integer', minimum: 1, description: 'Página, si el cliente pide ver más (por defecto 1)' },
+      },
       required: ['categoria'],
     },
   },
@@ -76,8 +100,8 @@ export const DEFINICIONES_HERRAMIENTAS: Anthropic.Tool[] = [
     name: 'agregar_producto',
     description:
       'Agrega un producto al carrito. Busca el nombre aproximado en el menú. Si el producto tiene grupos de opciones obligatorios ' +
-      '(salsa, proteína, relleno, bebida…), primero pregúntale al cliente y pásalos en "opciones"; si falta alguno la herramienta ' +
-      'te dirá cuáles y no agregará nada. Llama una vez por cada producto distinto.',
+      '(salsa, proteína, relleno, bebida, alga…) pasa en "opciones" los que el cliente ya dijo; si falta alguno, no se agrega y ' +
+      'el sistema le pregunta al cliente con botones. Llama una vez por cada producto distinto.',
     input_schema: {
       type: 'object',
       properties: {
@@ -100,9 +124,32 @@ export const DEFINICIONES_HERRAMIENTAS: Anthropic.Tool[] = [
           items: { type: 'string' },
           description: 'Extras con costo que pidió (p. ej. "tampico", "gratinado"). Aplican a cada pieza.',
         },
-        notas: { type: 'string', description: 'Indicaciones sin costo, p. ej. "sin pepino"' },
+        notas: { type: 'string', description: 'Indicaciones sin costo para cocina, p. ej. "sin pepino", "sin queso", "salsa aparte"' },
       },
       required: ['nombre'],
+    },
+  },
+  {
+    name: 'editar_producto',
+    description:
+      'Cambia las opciones (p. ej. "Alga: Sin alga") o las notas de un producto que ya está en el carrito, sin quitarlo. ' +
+      'Aplica a todas las piezas del renglón; si solo cambia una pieza, quita una y agrégala de nuevo con el cambio.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        nombre: { type: 'string', description: 'Nombre aproximado del producto en el carrito' },
+        id_renglon: { type: 'string', description: 'id del renglón del carrito, si lo conoces (más preciso)' },
+        opciones: {
+          type: 'array',
+          description: 'Opciones nuevas; solo cambian los grupos que mandes',
+          items: {
+            type: 'object',
+            properties: { grupo: { type: 'string' }, opcion: { type: 'string' } },
+            required: ['opcion'],
+          },
+        },
+        notas: { type: 'string', description: 'Notas nuevas (reemplazan las anteriores). Cadena vacía para borrarlas' },
+      },
     },
   },
   {
@@ -124,6 +171,20 @@ export const DEFINICIONES_HERRAMIENTAS: Anthropic.Tool[] = [
       'Envía al cliente el resumen del pedido con precios, envío, total, nombre, entrega y pago, calculados por el sistema. ' +
       'Úsala antes de confirmar y cuando el cliente pregunte cuánto lleva. Te dice qué datos faltan.',
     input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'preguntar_con_botones',
+    description:
+      'Le hace al cliente una pregunta con 2 o 3 botones para que solo toque su respuesta, p. ej. "¿Es a domicilio o para recoger?" ' +
+      'con ["A domicilio", "Recoger"], o la forma de pago con ["Efectivo", "Transferencia"]. La pregunta la envía la herramienta: no la escribas tú.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        pregunta: { type: 'string' },
+        opciones: { type: 'array', items: { type: 'string', maxLength: 20 }, minItems: 2, maxItems: 3 },
+      },
+      required: ['pregunta', 'opciones'],
+    },
   },
   {
     name: 'guardar_datos_cliente',
@@ -157,8 +218,12 @@ export const DEFINICIONES_HERRAMIENTAS: Anthropic.Tool[] = [
 
 // ───────────────────────────────── Ejecución ─────────────────────────────────
 
-/** Resultado que ve Claude. "ok: false" lleva un error claro para que corrija o le pregunte al cliente. */
-type Resultado = Record<string, unknown> & { ok: boolean };
+/**
+ * Resultado que ve Claude. "ok: false" lleva un error claro para que corrija o le pregunte al cliente.
+ * "fin_del_turno": ya se le envió al cliente algo que espera su respuesta (menú, botones, resumen); si las
+ * herramientas del paso salen bien y alguna lo marca, el turno termina sin volver a llamar a Claude (no repite ni agrega texto de más).
+ */
+type Resultado = Record<string, unknown> & { ok: boolean; fin_del_turno?: boolean };
 
 @Injectable()
 export class HerramientasService {
@@ -180,14 +245,20 @@ export class HerramientasService {
     switch (herramienta) {
       case 'mostrar_categorias':
         return this.mostrarCategorias(ctx);
+      case 'enviar_menu_completo':
+        return this.enviarMenuCompleto(ctx);
       case 'mostrar_productos':
         return this.mostrarProductos(ctx, a as z.infer<(typeof argumentos)['mostrar_productos']>);
       case 'agregar_producto':
         return this.agregarProducto(ctx, a as z.infer<(typeof argumentos)['agregar_producto']>);
       case 'quitar_producto':
         return this.quitarProducto(ctx, a as z.infer<(typeof argumentos)['quitar_producto']>);
+      case 'editar_producto':
+        return this.editarProducto(ctx, a as z.infer<(typeof argumentos)['editar_producto']>);
       case 'ver_carrito':
         return this.verCarrito(ctx);
+      case 'preguntar_con_botones':
+        return this.preguntarConBotones(ctx, a as z.infer<(typeof argumentos)['preguntar_con_botones']>);
       case 'guardar_datos_cliente':
         return this.guardarDatos(ctx, a as z.infer<(typeof argumentos)['guardar_datos_cliente']>);
       case 'confirmar_pedido':
@@ -203,23 +274,159 @@ export class HerramientasService {
     return calcularResumen(ctx.carrito, ctx.datos, envio, this.entregas.faltantes(ctx.datos));
   }
 
-  private enviar(ctx: ContextoTurno, texto: string, paraHistorial: string): void {
-    ctx.salida.push({ respuesta: { tipo: 'texto', texto }, paraHistorial });
+  private enviar(ctx: ContextoTurno, respuesta: Respuesta | string, paraHistorial: string): void {
+    ctx.salida.push({ respuesta: typeof respuesta === 'string' ? { tipo: 'texto', texto: respuesta } : respuesta, paraHistorial });
+  }
+
+  // ── Navegación del menú (listas para tocar) ──
+
+  /**
+   * Botones y renglones de navegación ("ver categoría", "ver más", "otras categorías"):
+   * se resuelven aquí, sin preguntarle a Claude. Devuelve false si el id no es de navegación.
+   */
+  navegar(ctx: ContextoTurno, id: string): boolean {
+    const menu = /^menu:(\d+)$/.exec(id);
+    if (menu) {
+      this.enviarCategorias(ctx, Number(menu[1]));
+      return true;
+    }
+    const cat = /^cat:(.+):(\d+)$/.exec(id);
+    if (cat) {
+      const categoria = ctx.catalogo.categorias.find((c) => c.nombre === cat[1]);
+      if (categoria) this.enviarProductos(ctx, categoria, Number(cat[2]));
+      else this.enviarCategorias(ctx, 1); // el menú cambió desde que se mandó la lista
+      return true;
+    }
+    return false;
+  }
+
+  /** Convierte el toque de un botón o renglón (que no es de navegación) en el texto que lee Claude. */
+  textoDeSeleccion(ctx: ContextoTurno, seleccion: Extract<MensajeEntrante, { tipo: 'seleccion' }>): string {
+    const [tipo, ...partes] = seleccion.id.split(':');
+    if (tipo === 'prod') {
+      const producto = ctx.catalogo.productos.find((p) => p.id === partes[0]);
+      if (producto) return `Quiero ${producto.nombre} (lo elegí en el menú)`;
+    }
+    if (tipo === 'opc') {
+      const producto = ctx.catalogo.productos.find((p) => p.id === partes[0]);
+      const grupo = producto?.grupos[Number(partes[1])];
+      const opcion = grupo?.opciones[Number(partes[2])];
+      if (producto && grupo && opcion) return `${opcion} (${grupo.nombre} de ${producto.nombre})`;
+    }
+    if (seleccion.id === 'confirmar') return 'Sí, confirmo mi pedido';
+    if (seleccion.id === 'cambiar') return 'Quiero hacer un cambio a mi pedido';
+    return seleccion.titulo || seleccion.id;
+  }
+
+  /** Categorías del menú como lista (WhatsApp permite 10 renglones por lista, así que se pagina). */
+  enviarCategorias(ctx: ContextoTurno, pagina: number): void {
+    const { items, pagina: p, paginas, haySiguiente } = paginar(ctx.catalogo.categorias, pagina, 0);
+    const filas = items.map((c) =>
+      fila(`cat:${c.nombre}:1`, c.nombre, `${c.productos.length} ${c.productos.length === 1 ? 'producto' : 'productos'}`),
+    );
+    if (haySiguiente) filas.push({ id: `menu:${p + 1}`, titulo: '➡️ Más categorías', descripcion: `Página ${p + 1} de ${paginas}` });
+    const deTantas = paginas > 1 ? ` (${p}/${paginas})` : '';
+    this.enviar(
+      ctx,
+      {
+        tipo: 'lista',
+        texto: `📋 *Menú de ${ctx.restaurante.nombre}*${deTantas}\nToca *Ver menú* para elegir una categoría, o escríbeme directo lo que se te antoje.`,
+        boton: 'Ver menú',
+        secciones: [{ titulo: 'Categorías', filas }],
+      },
+      `[Se le mostró el menú para tocar: categorías${deTantas}]`,
+    );
+  }
+
+  /** Productos de una categoría como lista, con precio, "ver más" y regreso a las categorías. */
+  enviarProductos(ctx: ContextoTurno, categoria: CategoriaCatalogo, pagina: number): { pagina: number; paginas: number } {
+    const { items, pagina: p, paginas, haySiguiente } = paginar(categoria.productos, pagina, 1);
+    const filas = items.map((prod) =>
+      fila(`prod:${prod.id}`, prod.nombre, [formatearDinero(prod.precio), prod.descripcion].filter(Boolean).join(' · ')),
+    );
+    const navegacion: Fila[] = [];
+    if (haySiguiente) {
+      navegacion.push({
+        id: `cat:${categoria.nombre}:${p + 1}`,
+        titulo: '➡️ Ver más',
+        descripcion: recortar(`Más de ${categoria.nombre} (página ${p + 1} de ${paginas})`, LIMITES.descripcionFila),
+      });
+    }
+    navegacion.push({ id: 'menu:1', titulo: '⬅️ Otras categorías', descripcion: 'Regresar al menú' });
+
+    const extras = categoria.esRollo ? (categoria.productos[0]?.extras ?? []) : [];
+    const pie = extras.length
+      ? `\n_A tu rollo le puedes agregar extras (${extras
+          .slice(0, 3)
+          .map((e) => e.nombre.toLowerCase())
+          .join(', ')}…)._`
+      : '';
+    const deTantas = paginas > 1 ? ` (${p}/${paginas})` : '';
+    this.enviar(
+      ctx,
+      {
+        tipo: 'lista',
+        texto: `🍣 *${categoria.nombre}*${deTantas}\nToca *Ver productos* para elegir uno.${pie}`,
+        boton: 'Ver productos',
+        secciones: [
+          { titulo: recortar(categoria.nombre, LIMITES.tituloSeccion), filas },
+          { titulo: 'Más opciones', filas: navegacion },
+        ],
+      },
+      `[Se le mostraron para tocar los productos de ${categoria.nombre}${deTantas}]`,
+    );
+    return { pagina: p, paginas };
   }
 
   // ── mostrar_categorias ──
   private mostrarCategorias(ctx: ContextoTurno): Resultado {
-    const nombres = ctx.catalogo.categorias.map((c) => c.nombre);
-    this.enviar(
-      ctx,
-      `📋 *Menú de ${ctx.restaurante.nombre}*\n\n${nombres.map((n) => `• ${n}`).join('\n')}\n\n¿Qué categoría quieres ver?`,
-      '[Se le mostraron las categorías del menú]',
-    );
-    return { ok: true, enviado_al_cliente: true, categorias: nombres, nota: 'El cliente ya ve la lista; no la repitas.' };
+    this.enviarCategorias(ctx, 1);
+    return {
+      ok: true,
+      enviado_al_cliente: true,
+      categorias: ctx.catalogo.categorias.map((c) => c.nombre),
+      nota: 'El cliente ya ve el menú para tocar; no lo repitas ni escribas nada más.',
+      fin_del_turno: true,
+    };
+  }
+
+  // ── enviar_menu_completo ──
+  /**
+   * Menú completo para ver con calma. Si el restaurante tiene tienda en línea (con fotos), se manda su link;
+   * si no, el PDF generado desde la base de datos.
+   */
+  private enviarMenuCompleto(ctx: ContextoTurno): Resultado {
+    const nombre = ctx.restaurante.nombre;
+    const pie = 'Cuando sepas qué se te antoja, escríbemelo aquí y lo agrego a tu pedido 🍣';
+    const link = ctx.restaurante.fuenteMenu;
+    if (link) {
+      this.enviar(
+        ctx,
+        { tipo: 'texto', texto: `📸 Aquí está el menú completo de ${nombre}, con fotos:\n${link}\n\n${pie}`, vistaPrevia: true },
+        '[Se le envió el link del menú completo con fotos]',
+      );
+    } else {
+      this.enviar(
+        ctx,
+        {
+          tipo: 'documento',
+          url: `/api/restaurantes/${encodeURIComponent(ctx.restaurante.slug)}/menu/pdf`,
+          nombreArchivo: `Menú ${nombre}.pdf`,
+          texto: `📄 Menú de ${nombre}. ${pie}`,
+        },
+        '[Se le envió el menú en PDF]',
+      );
+    }
+    return {
+      ok: true,
+      enviado_al_cliente: true,
+      nota: 'El cliente ya recibió el menú completo; no escribas nada más.',
+      fin_del_turno: true,
+    };
   }
 
   // ── mostrar_productos ──
-  private mostrarProductos(ctx: ContextoTurno, a: { categoria: string }): Resultado {
+  private mostrarProductos(ctx: ContextoTurno, a: z.infer<(typeof argumentos)['mostrar_productos']>): Resultado {
     const r = buscar(a.categoria, ctx.catalogo.categorias, (c) => c.nombre);
     const categoria = r.encontrado;
     if (!categoria) {
@@ -229,16 +436,41 @@ export class HerramientasService {
         categorias_disponibles: ctx.catalogo.categorias.map((c) => c.nombre),
       };
     }
-    const lista = categoria.productos.map((p) => `• ${p.nombre} — ${formatearDinero(p.precio)}`).join('\n');
-    const pie = categoria.esRollo ? '\n\n_Puedes agregarle extras a tu rollo (tampico, gratinado, aguacate…)._' : '';
-    this.enviar(ctx, `🍣 *${categoria.nombre}*\n\n${lista}${pie}`, `[Se le mostraron los productos de ${categoria.nombre}]`);
+    const { pagina, paginas } = this.enviarProductos(ctx, categoria, a.pagina);
     return {
       ok: true,
       enviado_al_cliente: true,
-      nota: 'El cliente ya ve la lista con precios; no la repitas. Usa estos datos solo para responder dudas.',
+      nota: 'El cliente ya ve la lista con precios para tocar; no la repitas ni escribas nada más. Usa estos datos solo para responder dudas.',
       categoria: categoria.nombre,
+      pagina: `${pagina} de ${paginas}`,
+      fin_del_turno: true,
       productos: categoria.productos.map((p) => this.describirProducto(p)),
     };
+  }
+
+  /** Pregunta con botones (o con lista, si son muchas o muy largas) la opción que falta de un producto. */
+  private preguntarOpcion(ctx: ContextoTurno, producto: ProductoCatalogo, indiceGrupo: number): boolean {
+    const grupo = producto.grupos[indiceGrupo];
+    if (!grupo || ctx.preguntaEnviada) return false;
+    ctx.preguntaEnviada = true;
+    const texto = `Para tu *${producto.nombre}* 👇\n*${grupo.nombre}:*`;
+    const id = (i: number) => `opc:${producto.id}:${indiceGrupo}:${i}`;
+    const caben = grupo.opciones.length <= LIMITES.botones && grupo.opciones.every((o) => o.length <= LIMITES.tituloBoton);
+    const respuesta: Respuesta = caben
+      ? { tipo: 'botones', texto, botones: grupo.opciones.map((o, i) => ({ id: id(i), titulo: o })) }
+      : {
+          tipo: 'lista',
+          texto,
+          boton: 'Elegir',
+          secciones: [
+            {
+              titulo: recortar(grupo.nombre, LIMITES.tituloSeccion),
+              filas: grupo.opciones.slice(0, LIMITES.filasLista).map((o, i) => fila(id(i), o)),
+            },
+          ],
+        };
+    this.enviar(ctx, respuesta, `[Se le preguntó "${grupo.nombre}" de ${producto.nombre}: ${grupo.opciones.join(' / ')}]`);
+    return true;
   }
 
   private describirProducto(p: ProductoCatalogo) {
@@ -268,8 +500,8 @@ export class HerramientasService {
     // Opciones obligatorias: cada grupo necesita una opción válida.
     const pendientes = [...a.opciones];
     const opciones: ItemCarrito['opciones'] = [];
-    const faltan: { grupo: string; opciones: string[] }[] = [];
-    for (const grupo of producto.grupos) {
+    const faltan: { grupo: string; opciones: string[]; indice: number }[] = [];
+    for (const [indice, grupo] of producto.grupos.entries()) {
       let elegida: string | null = null;
       for (let i = 0; i < pendientes.length; i++) {
         const o = buscar(pendientes[i]!.opcion, grupo.opciones, (x) => x).encontrado;
@@ -280,7 +512,7 @@ export class HerramientasService {
         }
       }
       if (elegida) opciones.push({ grupo: grupo.nombre, opcion: elegida });
-      else if (grupo.obligatorio) faltan.push({ grupo: grupo.nombre, opciones: grupo.opciones });
+      else if (grupo.obligatorio) faltan.push({ grupo: grupo.nombre, opciones: grupo.opciones, indice });
     }
     if (pendientes.length > 0) {
       return {
@@ -290,11 +522,18 @@ export class HerramientasService {
       };
     }
     if (faltan.length > 0) {
+      // El sistema le pregunta al cliente con botones la primera opción que falta.
+      const preguntado = this.preguntarOpcion(ctx, producto, faltan[0]!.indice);
       return {
         ok: false,
-        error: `No se agregó. Antes pregúntale al cliente: ${faltan.map((f) => f.grupo).join(' y ')}.`,
+        error: `No se agregó todavía: falta elegir ${faltan.map((f) => f.grupo).join(' y ')}.`,
         producto: producto.nombre,
-        faltan_opciones: faltan,
+        faltan_opciones: faltan.map(({ grupo, opciones }) => ({ grupo, opciones })),
+        nota: preguntado
+          ? `El sistema ya le preguntó "${faltan[0]!.grupo}" al cliente con botones: no escribas nada más. Cuando responda, ` +
+            'vuelve a llamar agregar_producto con la misma cantidad, extras y notas, y TODAS las opciones que ya eligió.'
+          : 'Ya hay otra pregunta con botones en este mensaje. Pregúntale esto cuando responda la anterior.',
+        fin_del_turno: preguntado,
       };
     }
 
@@ -370,23 +609,9 @@ export class HerramientasService {
 
   // ── quitar_producto ──
   private quitarProducto(ctx: ContextoTurno, a: z.infer<(typeof argumentos)['quitar_producto']>): Resultado {
-    if (ctx.carrito.length === 0) return { ok: false, error: 'El carrito está vacío.' };
-    let item: ItemCarrito | undefined;
-    if (a.id_renglon) item = ctx.carrito.find((i) => i.id === a.id_renglon);
-    if (!item && a.nombre) {
-      const candidatos = ctx.carrito.filter((i) => buscar(a.nombre!, [i], (x) => x.nombre).encontrado);
-      if (candidatos.length > 1) {
-        return {
-          ok: false,
-          error: `Hay varios renglones de "${a.nombre}"; pregunta cuál quitar y usa id_renglon.`,
-          renglones: candidatos.map((i) => this.describirRenglon(i)),
-        };
-      }
-      item = candidatos[0] ?? buscar(a.nombre, ctx.carrito, (x) => x.nombre).encontrado ?? undefined;
-    }
-    if (!item) {
-      return { ok: false, error: 'Ese producto no está en el carrito.', carrito: ctx.carrito.map((i) => this.describirRenglon(i)) };
-    }
+    const ubicado = this.ubicarRenglon(ctx, a);
+    if ('error' in ubicado) return ubicado.error;
+    const { item } = ubicado;
     const parcial = a.cantidad !== undefined && a.cantidad < item.cantidad;
     if (parcial) item.cantidad -= a.cantidad!;
     else ctx.carrito.splice(ctx.carrito.indexOf(item), 1);
@@ -398,6 +623,67 @@ export class HerramientasService {
       carrito: ctx.carrito.map((i) => this.describirRenglon(i)),
       subtotal_carrito: formatearDinero(resumen.subtotal),
     };
+  }
+
+  /** Encuentra el renglón del carrito por id o por nombre aproximado. */
+  private ubicarRenglon(ctx: ContextoTurno, a: { nombre?: string; id_renglon?: string }): { item: ItemCarrito } | { error: Resultado } {
+    if (ctx.carrito.length === 0) return { error: { ok: false, error: 'El carrito está vacío.' } };
+    let item: ItemCarrito | undefined;
+    if (a.id_renglon) item = ctx.carrito.find((i) => i.id === a.id_renglon);
+    if (!item && a.nombre) {
+      const nombre = a.nombre;
+      const candidatos = ctx.carrito.filter((i) => buscar(nombre, [i], (x) => x.nombre).encontrado);
+      if (candidatos.length > 1) {
+        return {
+          error: {
+            ok: false,
+            error: `Hay varios renglones de "${nombre}"; pregunta a cuál se refiere y usa id_renglon.`,
+            renglones: candidatos.map((i) => this.describirRenglon(i)),
+          },
+        };
+      }
+      item = candidatos[0] ?? buscar(nombre, ctx.carrito, (x) => x.nombre).encontrado ?? undefined;
+    }
+    if (!item) {
+      return {
+        error: { ok: false, error: 'Ese producto no está en el carrito.', carrito: ctx.carrito.map((i) => this.describirRenglon(i)) },
+      };
+    }
+    return { item };
+  }
+
+  // ── editar_producto ──
+  private editarProducto(ctx: ContextoTurno, a: z.infer<(typeof argumentos)['editar_producto']>): Resultado {
+    const ubicado = this.ubicarRenglon(ctx, a);
+    if ('error' in ubicado) return ubicado.error;
+    const { item } = ubicado;
+    if (a.opciones.length === 0 && a.notas === undefined) {
+      return { ok: false, error: 'Indica qué cambiar: opciones o notas.' };
+    }
+
+    if (a.opciones.length > 0) {
+      const producto = ctx.catalogo.productos.find((p) => p.id === item.productoId);
+      if (!producto) return { ok: false, error: `${item.nombre} ya no está en el menú; quítalo y agrega otro producto.` };
+      const nuevas = new Map(item.opciones.map((o) => [o.grupo, o.opcion]));
+      for (const o of a.opciones) {
+        const grupo = producto.grupos.find((g) => buscar(o.opcion, g.opciones, (x) => x).encontrado);
+        if (!grupo) {
+          return {
+            ok: false,
+            error: `Opción no válida para ${producto.nombre}: "${o.opcion}"`,
+            opciones_validas: producto.grupos.map((g) => ({ grupo: g.nombre, opciones: g.opciones })),
+          };
+        }
+        nuevas.set(grupo.nombre, buscar(o.opcion, grupo.opciones, (x) => x).encontrado!);
+      }
+      // Mismo orden que los grupos del producto
+      item.opciones = producto.grupos
+        .filter((g) => nuevas.has(g.nombre))
+        .map((g) => ({ grupo: g.nombre, opcion: nuevas.get(g.nombre)! }));
+    }
+    if (a.notas !== undefined) item.notas = a.notas || undefined;
+
+    return { ok: true, renglon_editado: this.describirRenglon(item), nota: 'Confírmale el cambio en una línea.' };
   }
 
   describirRenglon(i: ItemCarrito) {
@@ -418,19 +704,52 @@ export class HerramientasService {
       return { ok: true, carrito_vacio: true, nota: 'El carrito está vacío; ayúdale a elegir.' };
     }
     const resumen = this.resumen(ctx);
-    this.enviar(ctx, this.textoResumen(ctx, resumen), '[Se le mostró el resumen del pedido con el total]');
-
+    const texto = this.textoResumen(ctx, resumen);
+    const historial = '[Se le mostró el resumen del pedido con el total]';
     const completo = resumen.faltantes.length === 0;
     ctx.datos.firmaResumen = completo ? firmarResumen(ctx.carrito, ctx.datos, resumen) : undefined;
+
+    if (!completo) {
+      this.enviar(ctx, texto, historial);
+    } else {
+      // Resumen final con botones para confirmar (si es muy largo para un mensaje interactivo, los botones van aparte).
+      ctx.preguntaEnviada = true;
+      const botones = [
+        { id: 'confirmar', titulo: '✅ Confirmar pedido' },
+        { id: 'cambiar', titulo: '✏️ Hacer un cambio' },
+      ];
+      const pregunta = '¿Confirmas tu pedido?';
+      if (texto.length + pregunta.length + 2 <= LIMITES.textoInteractivo) {
+        this.enviar(ctx, { tipo: 'botones', texto: `${texto}\n\n${pregunta}`, botones }, historial);
+      } else {
+        this.enviar(ctx, texto, historial);
+        this.enviar(ctx, { tipo: 'botones', texto: pregunta, botones }, '');
+      }
+    }
     return {
       ok: true,
       enviado_al_cliente: true,
       total: formatearDinero(resumen.total),
       faltan: resumen.faltantes,
       nota: completo
-        ? 'El cliente ya ve el resumen completo. No repitas productos, total, envío ni cambio: responde solo una línea preguntando si confirma el pedido.'
+        ? 'El cliente ya ve el resumen completo con botones para confirmar o hacer un cambio. No escribas nada más.'
         : 'El cliente ya ve el resumen. No lo repitas: pídele lo que falta, de uno en uno.',
+      fin_del_turno: completo,
     };
+  }
+
+  // ── preguntar_con_botones ──
+  private preguntarConBotones(ctx: ContextoTurno, a: z.infer<(typeof argumentos)['preguntar_con_botones']>): Resultado {
+    if (ctx.preguntaEnviada) {
+      return { ok: false, error: 'Ya se envió otra pregunta con botones en este mensaje; espera a que el cliente la responda.' };
+    }
+    ctx.preguntaEnviada = true;
+    this.enviar(
+      ctx,
+      { tipo: 'botones', texto: a.pregunta, botones: a.opciones.map((titulo, i) => ({ id: `btn:${i}`, titulo })) },
+      `${a.pregunta} [botones: ${a.opciones.join(' / ')}]`,
+    );
+    return { ok: true, enviado_al_cliente: true, nota: 'El cliente ya ve la pregunta con botones; no escribas nada más.', fin_del_turno: true };
   }
 
   textoResumen(ctx: ContextoTurno, resumen: Resumen): string {
@@ -551,6 +870,34 @@ export class HerramientasService {
       `Listo, ya le avisé al equipo de ${ctx.restaurante.nombre} 🙋‍♀️ En un momento te atiende una persona.`,
       '[Se avisó al equipo para que lo atienda una persona]',
     );
-    return { ok: true, nota: 'El cliente ya fue avisado. No escribas nada más.' };
+    return { ok: true, nota: 'El cliente ya fue avisado. No escribas nada más.', fin_del_turno: true };
   }
+}
+
+// ───────────────────────────── Listas de WhatsApp ─────────────────────────────
+
+type Fila = RespuestaLista['secciones'][number]['filas'][number];
+
+/** Renglón de lista respetando los límites de WhatsApp: si el título no cabe, va completo en la descripción. */
+function fila(id: string, titulo: string, descripcion?: string): Fila {
+  const cabe = titulo.length <= LIMITES.tituloFila;
+  const desc = cabe ? descripcion : [titulo, descripcion].filter(Boolean).join(' · ');
+  return {
+    id,
+    titulo: recortar(titulo, LIMITES.tituloFila),
+    ...(desc ? { descripcion: recortar(desc, LIMITES.descripcionFila) } : {}),
+  };
+}
+
+/**
+ * Página de una lista. Si todo cabe (10 renglones menos los fijos), va en una sola;
+ * si no, se deja un renglón libre para "Ver más".
+ */
+function paginar<T>(todos: readonly T[], pagina: number, filasFijas: number) {
+  const espacio = LIMITES.filasLista - filasFijas;
+  if (todos.length <= espacio) return { items: todos.slice(), pagina: 1, paginas: 1, haySiguiente: false };
+  const porPagina = espacio - 1;
+  const paginas = Math.ceil(todos.length / porPagina);
+  const p = Math.min(Math.max(1, Math.trunc(pagina) || 1), paginas);
+  return { items: todos.slice((p - 1) * porPagina, p * porPagina), pagina: p, paginas, haySiguiente: p < paginas };
 }

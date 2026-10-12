@@ -28,6 +28,7 @@ model Restaurante {
   nombreFlotilla        String?  @map("nombre_flotilla")
   // Mensaje que reconoce como "vengo de la tienda en línea" (OlaClick u otra)
   mensajeTiendaEnLinea  String?  @map("mensaje_tienda_en_linea")
+  // Tienda en línea / menú con fotos (p. ej. OlaClick). Mantha comparte este link cuando piden el menú completo.
   fuenteMenu            String?  @map("fuente_menu")
   notas                 String?
   activo                Boolean  @default(true)

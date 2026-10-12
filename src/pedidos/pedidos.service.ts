@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { Canal } from '@prisma/client';
 import { aDecimal } from '../common/dinero';
 import { DatosCliente, ItemCarrito } from '../conversaciones/estado';
+import { EntregasService } from '../entregas/entregas.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { textoComanda } from './comanda';
 import { Resumen } from './resumen';
 
 export interface NuevoPedido {
@@ -17,7 +19,28 @@ export interface NuevoPedido {
 
 @Injectable()
 export class PedidosService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly entregas: EntregasService,
+  ) {}
+
+  /** Comandas (vista de cocina) de los últimos pedidos de una conversación, del más reciente al más viejo. */
+  async comandasDeConversacion(
+    restauranteId: string,
+    canal: Canal,
+    clienteId: string,
+    limite = 5,
+  ): Promise<{ folio: number; estado: string; texto: string }[]> {
+    const restaurante = await this.prisma.restaurante.findUniqueOrThrow({ where: { id: restauranteId } });
+    const pedidos = await this.prisma.pedido.findMany({
+      where: { restauranteId, conversacion: { canal, clienteId } },
+      include: { items: true, entrega: true, sucursal: true },
+      orderBy: { createdAt: 'desc' },
+      take: limite,
+    });
+    const linkMaps = (lat: number, lng: number) => this.entregas.linkMaps(lat, lng);
+    return pedidos.map((p) => ({ folio: p.folio, estado: p.estado, texto: textoComanda(p, restaurante.zonaHoraria, linkMaps) }));
+  }
 
   /** Crea el pedido con el siguiente folio del restaurante y estado "nuevo". Devuelve el folio. */
   async crear(p: NuevoPedido): Promise<{ id: string; folio: number }> {

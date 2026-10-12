@@ -1,9 +1,10 @@
-import { BadRequestException, Body, Controller, HttpCode, NotFoundException, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { Env } from '../config/env';
 import { NucleoService } from '../nucleo/nucleo.service';
 import { mensajeEntranteSchema, Respuesta } from '../nucleo/tipos';
+import { PedidosService } from '../pedidos/pedidos.service';
 import { RestaurantesService } from '../restaurantes/restaurantes.service';
 
 const sesionId = z.string().regex(/^[a-zA-Z0-9_-]{8,64}$/, 'sesionId inválido');
@@ -26,6 +27,7 @@ export class ChatPruebaController {
     private readonly config: ConfigService<Env, true>,
     private readonly restaurantes: RestaurantesService,
     private readonly nucleo: NucleoService,
+    private readonly pedidos: PedidosService,
   ) {}
 
   @Post('mensaje')
@@ -44,6 +46,14 @@ export class ChatPruebaController {
     const restaurante = await this.restaurante(slug);
     await this.nucleo.reiniciar(restaurante.id, sesionId, 'chat_prueba');
     return { ok: true };
+  }
+
+  /** Comandas de los pedidos confirmados en esta sesión: lo que verá la cocina en el panel (fase 3). */
+  @Get('comandas')
+  async comandas(@Param('slug') slug: string, @Query('sesionId') id: unknown) {
+    const sesion = validar(sesionId, id);
+    const restaurante = await this.restaurante(slug);
+    return { comandas: await this.pedidos.comandasDeConversacion(restaurante.id, 'chat_prueba', sesion) };
   }
 
   private async restaurante(slug: string) {

@@ -27,6 +27,7 @@
       width: 100%;
       max-width: 480px;
       height: 100dvh;
+      position: relative;
       display: flex;
       flex-direction: column;
       background: var(--fondo);
@@ -53,6 +54,7 @@
       padding: 8px 10px; border-radius: 18px; display: flex; align-items: center; gap: 6px;
     }
     header button:hover { background: rgba(255, 255, 255, .12); }
+    @media (max-width: 400px) { header .etiqueta { display: none; } }
 
     main {
       flex: 1;
@@ -92,6 +94,17 @@
       background-size: 40px 40px;
     }
     .ubicacion p { margin: 6px 4px 0; font-size: 13px; }
+    .documento {
+      display: flex; align-items: center; gap: 10px; background: #f5f6f6; border-radius: 6px; padding: 10px;
+      margin-bottom: 6px; text-decoration: none; color: var(--texto); min-width: 220px; white-space: normal;
+    }
+    .documento:hover { background: #eceff1; }
+    .documento .icono-pdf {
+      width: 34px; height: 40px; border-radius: 4px; background: #e53935; color: #fff; font-size: 10px; font-weight: 700;
+      display: grid; place-items: center; flex: none;
+    }
+    .documento strong { display: block; font-size: 14px; font-weight: 500; }
+    .documento small { color: var(--texto-tenue); font-size: 12px; }
 
     .escribiendo { align-self: flex-start; background: var(--burbuja-entrada); padding: 10px 14px; border-radius: 8px; border-top-left-radius: 0; margin-top: 4px; display: none; }
     .escribiendo.visible { display: flex; gap: 4px; }
@@ -121,6 +134,40 @@
       font-size: 20px; cursor: pointer; flex: none; display: grid; place-items: center;
     }
     .enviar:disabled, .icono:disabled { opacity: .5; cursor: default; }
+
+    /* Botones y listas interactivas (como los mensajes interactivos de WhatsApp) */
+    .acciones { align-self: flex-start; display: flex; flex-direction: column; gap: 2px; width: min(82%, 300px); margin-top: 2px; }
+    .acciones button {
+      background: var(--burbuja-entrada); border: 0; border-radius: 8px; padding: 9px 10px; color: #027eb5;
+      font: inherit; font-size: 14.5px; cursor: pointer; box-shadow: 0 1px .5px rgba(11, 20, 26, .13);
+    }
+    .acciones button:hover { background: #f5f6f6; }
+    .aviso.tocable { cursor: pointer; background: #e7f3ff; color: #0b5394; }
+
+    .hoja { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end; }
+    .hoja[hidden] { display: none; }
+    .hoja-fondo { position: absolute; inset: 0; background: rgba(11, 20, 26, .45); }
+    .hoja-panel {
+      position: relative; background: #fff; border-radius: 14px 14px 0 0; max-height: 80%; display: flex; flex-direction: column;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .hoja-cabeza { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px; border-bottom: 1px solid #e9edef; }
+    .hoja-cabeza h2 { margin: 0; font-size: 16px; font-weight: 600; flex: 1; text-align: center; padding-right: 38px; }
+    .hoja-cuerpo { overflow-y: auto; padding: 4px 0 12px; }
+    .hoja-cuerpo h3 { font-size: 13px; color: var(--verde-oscuro); font-weight: 600; margin: 14px 16px 4px; }
+    .fila {
+      display: block; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid #f0f2f5;
+      padding: 10px 16px; font: inherit; cursor: pointer; color: var(--texto);
+    }
+    .fila:hover { background: #f5f6f6; }
+    .fila strong { display: block; font-size: 15px; font-weight: 500; }
+    .fila span { display: block; font-size: 13px; color: var(--texto-tenue); margin-top: 2px; }
+    .comanda {
+      margin: 12px 14px 0; padding: 12px; border: 1px dashed #b7c0c5; border-radius: 8px; background: #fffef6;
+      font-family: ui-monospace, Consolas, monospace; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .comanda .estado { float: right; font-family: inherit; font-size: 11px; background: #e7f3ff; color: #0b5394; padding: 2px 6px; border-radius: 10px; }
+    .vacio { padding: 18px 16px; color: var(--texto-tenue); font-size: 14px; text-align: center; }
   </style>
 </head>
 <body>
@@ -131,7 +178,8 @@
         <h1 id="nombre">Cargando…</h1>
         <p id="estado">en línea</p>
       </div>
-      <button id="reiniciar" title="Borrar la conversación y empezar de nuevo">⟳ Reiniciar</button>
+      <button id="comandas" title="Ver las comandas que le llegan a la cocina">🧾<span class="etiqueta">Comandas</span></button>
+      <button id="reiniciar" title="Borrar la conversación y empezar de nuevo">⟳<span class="etiqueta">Reiniciar</span></button>
     </header>
 
     <main id="mensajes">
@@ -146,6 +194,17 @@
       </div>
       <button class="enviar" id="enviar" title="Enviar">➤</button>
     </footer>
+
+    <div class="hoja" id="hoja" hidden>
+      <div class="hoja-fondo" id="hojaFondo"></div>
+      <div class="hoja-panel" role="dialog" aria-modal="true" aria-labelledby="hojaTitulo">
+        <div class="hoja-cabeza">
+          <button class="icono" id="cerrarHoja" title="Cerrar">✕</button>
+          <h2 id="hojaTitulo"></h2>
+        </div>
+        <div class="hoja-cuerpo" id="hojaCuerpo"></div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -157,6 +216,7 @@
     const escribiendo = $('escribiendo');
     const caja = $('texto');
     let ocupado = false;
+    let ultimoFolio = 0; // la comanda más reciente que ya se avisó
 
     // Almacenamiento local opcional (puede fallar en ventanas privadas)
     const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -186,24 +246,67 @@
       return new Date(fecha).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit' });
     }
 
+    function crear(etiqueta, clase, texto) {
+      const el = document.createElement(etiqueta);
+      if (clase) el.className = clase;
+      if (texto !== undefined) el.textContent = texto;
+      return el;
+    }
+
+    function alFinal(el) {
+      mensajes.insertBefore(el, escribiendo);
+      mensajes.scrollTop = mensajes.scrollHeight;
+    }
+
     function pintar(m) {
-      const div = document.createElement('div');
-      div.className = 'burbuja ' + (m.de === 'cliente' ? 'salida' : 'entrada');
+      if (m.aviso) {
+        const aviso = crear('div', 'aviso tocable', m.aviso);
+        aviso.title = 'Ver comandas';
+        aviso.addEventListener('click', verComandas);
+        return alFinal(aviso);
+      }
+      // m.respuesta: lo que mandó Mantha (texto, botones o lista). m.texto: mensajes viejos o del cliente.
+      const r = m.respuesta || { tipo: 'texto', texto: m.texto || '' };
+      const div = crear('div', 'burbuja ' + (m.de === 'cliente' ? 'salida' : 'entrada'));
       if (m.ubicacion) {
         const { latitud, longitud } = m.ubicacion;
         div.classList.add('ubicacion');
         div.innerHTML =
           '<div class="mapa">📍</div><p><a target="_blank" rel="noopener" href="https://maps.google.com/?q=' +
           latitud + ',' + longitud + '">Ubicación (' + latitud.toFixed(4) + ', ' + longitud.toFixed(4) + ')</a></p>';
+      } else if (r.tipo === 'documento') {
+        const enlace = crear('a', 'documento');
+        enlace.href = r.url;
+        enlace.target = '_blank';
+        enlace.rel = 'noopener';
+        enlace.appendChild(crear('span', 'icono-pdf', 'PDF'));
+        const info = crear('span');
+        info.appendChild(crear('strong', '', r.nombreArchivo));
+        info.appendChild(crear('small', '', 'Toca para abrir'));
+        enlace.appendChild(info);
+        div.appendChild(enlace);
+        div.insertAdjacentHTML('beforeend', formatear(r.texto));
       } else {
-        div.innerHTML = formatear(m.texto);
+        div.innerHTML = formatear(r.texto);
       }
-      const hora = document.createElement('span');
-      hora.className = 'hora';
-      hora.textContent = horaTexto(m.fecha);
-      div.appendChild(hora);
-      mensajes.insertBefore(div, escribiendo);
-      mensajes.scrollTop = mensajes.scrollHeight;
+      div.appendChild(crear('span', 'hora', horaTexto(m.fecha)));
+      alFinal(div);
+
+      if (r.tipo === 'botones') {
+        const acciones = crear('div', 'acciones');
+        for (const b of r.botones) {
+          const boton = crear('button', '', b.titulo);
+          boton.addEventListener('click', () => seleccionar(b.id, b.titulo));
+          acciones.appendChild(boton);
+        }
+        alFinal(acciones);
+      } else if (r.tipo === 'lista') {
+        const acciones = crear('div', 'acciones');
+        const boton = crear('button', '', '☰ ' + r.boton);
+        boton.addEventListener('click', () => abrirLista(r));
+        acciones.appendChild(boton);
+        alFinal(acciones);
+      }
     }
 
     function agregar(m) {
@@ -221,8 +324,12 @@
       mensajes.scrollTop = mensajes.scrollHeight;
     }
 
+    function rutaApi(ruta) {
+      return '/api/chat-prueba/' + encodeURIComponent(slug) + ruta;
+    }
+
     async function api(ruta, cuerpo) {
-      const r = await fetch('/api/chat-prueba/' + encodeURIComponent(slug) + ruta, {
+      const r = await fetch(rutaApi(ruta), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cuerpo),
@@ -231,15 +338,37 @@
       return r.json();
     }
 
+    async function leerComandas() {
+      const r = await fetch(rutaApi('/comandas?sesionId=' + encodeURIComponent(sesionId)));
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return (await r.json()).comandas;
+    }
+
+    // Después de cada respuesta: si se confirmó un pedido, avisa que la cocina ya tiene la comanda.
+    async function revisarComandas() {
+      try {
+        const comandas = await leerComandas();
+        const nuevas = comandas.filter((c) => c.folio > ultimoFolio).sort((a, b) => a.folio - b.folio);
+        for (const c of nuevas) {
+          agregar({ aviso: '🧾 Llegó a cocina la comanda #' + c.folio + '. Toca aquí para verla.', fecha: Date.now() });
+        }
+        if (comandas.length) ultimoFolio = Math.max(ultimoFolio, ...comandas.map((c) => c.folio));
+        guardar('mantha-folio-' + slug, ultimoFolio);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
     async function mandar(mensaje, burbuja) {
       if (ocupado) return;
+      cerrarHoja();
       agregar({ de: 'cliente', fecha: Date.now(), ...burbuja });
       setOcupado(true);
       try {
         const { respuestas } = await api('/mensaje', { sesionId, mensaje });
         for (const [i, r] of respuestas.entries()) {
           if (i > 0) await new Promise((ok) => setTimeout(ok, 450)); // pausa breve entre mensajes, como en WhatsApp
-          agregar({ de: 'mantha', fecha: Date.now(), texto: r.texto });
+          agregar({ de: 'mantha', fecha: Date.now(), respuesta: r });
         }
       } catch (e) {
         console.error(e);
@@ -248,6 +377,11 @@
         setOcupado(false);
         caja.focus();
       }
+      await revisarComandas();
+    }
+
+    function seleccionar(id, titulo) {
+      mandar({ tipo: 'seleccion', id, titulo }, { texto: titulo });
     }
 
     function enviarTexto() {
@@ -265,12 +399,70 @@
       mandar({ tipo: 'ubicacion', latitud, longitud }, { ubicacion: { latitud, longitud } });
     }
 
+    // ── Hoja inferior: listas para tocar y comandas ──
+    function abrirHoja(titulo) {
+      $('hojaTitulo').textContent = titulo;
+      const cuerpo = $('hojaCuerpo');
+      cuerpo.replaceChildren();
+      cuerpo.scrollTop = 0;
+      $('hoja').hidden = false;
+      return cuerpo;
+    }
+
+    function cerrarHoja() {
+      $('hoja').hidden = true;
+    }
+
+    function abrirLista(r) {
+      if (ocupado) return;
+      const cuerpo = abrirHoja(r.boton);
+      for (const seccion of r.secciones) {
+        if (seccion.titulo) cuerpo.appendChild(crear('h3', '', seccion.titulo));
+        for (const f of seccion.filas) {
+          const fila = crear('button', 'fila');
+          fila.appendChild(crear('strong', '', f.titulo));
+          if (f.descripcion) fila.appendChild(crear('span', '', f.descripcion));
+          fila.addEventListener('click', () => seleccionar(f.id, f.titulo));
+          cuerpo.appendChild(fila);
+        }
+      }
+    }
+
+    const ESTADOS = {
+      nuevo: 'Nuevo', en_preparacion: 'En preparación', listo_o_en_camino: 'Listo / en camino',
+      entregado: 'Entregado', cancelado: 'Cancelado',
+    };
+
+    async function verComandas() {
+      const cuerpo = abrirHoja('Comandas (vista de cocina)');
+      cuerpo.appendChild(crear('p', 'vacio', 'Cargando…'));
+      try {
+        const comandas = await leerComandas();
+        cuerpo.replaceChildren();
+        if (!comandas.length) {
+          cuerpo.appendChild(crear('p', 'vacio',
+            'Todavía no hay pedidos confirmados en esta sesión. La comanda se crea en cuanto el cliente confirma su pedido.'));
+          return;
+        }
+        for (const c of comandas) {
+          const div = crear('div', 'comanda');
+          div.innerHTML = formatear(c.texto);
+          div.prepend(crear('span', 'estado', ESTADOS[c.estado] || c.estado));
+          cuerpo.appendChild(div);
+        }
+      } catch (e) {
+        console.error(e);
+        cuerpo.replaceChildren(crear('p', 'vacio', '⚠️ No se pudieron cargar las comandas.'));
+      }
+    }
+
     async function reiniciar() {
       if (ocupado || !confirm('¿Borrar la conversación y empezar de nuevo?')) return;
       try { await api('/reiniciar', { sesionId }); } catch (e) { console.error(e); }
       historial = [];
       guardar('mantha-historial-' + slug, historial);
-      mensajes.querySelectorAll('.burbuja').forEach((b) => b.remove());
+      mensajes.querySelectorAll('.burbuja, .acciones, .aviso.tocable').forEach((b) => b.remove());
+      cerrarHoja();
       caja.focus();
     }
 
@@ -296,6 +488,7 @@
       sesionId = leer('mantha-sesion-' + slug, null);
       if (!sesionId) { sesionId = nuevaSesion(); guardar('mantha-sesion-' + slug, sesionId); }
       historial = leer('mantha-historial-' + slug, []);
+      ultimoFolio = leer('mantha-folio-' + slug, 0);
       historial.forEach(pintar);
       caja.focus();
     }
@@ -303,6 +496,10 @@
     $('enviar').addEventListener('click', enviarTexto);
     $('ubicacion').addEventListener('click', enviarUbicacion);
     $('reiniciar').addEventListener('click', reiniciar);
+    $('comandas').addEventListener('click', verComandas);
+    $('cerrarHoja').addEventListener('click', cerrarHoja);
+    $('hojaFondo').addEventListener('click', cerrarHoja);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarHoja(); });
     caja.addEventListener('input', ajustarAltura);
     caja.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarTexto(); }

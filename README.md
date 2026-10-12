@@ -35,13 +35,20 @@ o `"es_rollo": true` en la categoría del JSON). Si un producto tiene `extras_pe
 
 ## Chat de prueba (fase 2)
 Pon tu `ANTHROPIC_API_KEY` en `.env`, corre `npm run start:dev` y abre http://localhost:3000/chat
-(otro restaurante: `/chat?r=<slug>`). Botón 📍 = ubicación de prueba en Culiacán; ⟳ = reiniciar la conversación.
+(otro restaurante: `/chat?r=<slug>`). Botón 📍 = ubicación de prueba en Culiacán; ⟳ = reiniciar la conversación;
+🧾 = comandas de los pedidos confirmados en la sesión (como las verá la cocina).
+El menú, las opciones obligatorias (salsa, bebida, con/sin alga…) y la confirmación llegan como botones y listas para tocar,
+igual que los mensajes interactivos de WhatsApp (máx. 3 botones; listas de 10 renglones, con "ver más" y "otras categorías").
 Fuera del horario de la sucursal el bot no toma pedidos; para probar a cualquier hora usa `MANTHA_IGNORAR_HORARIO=true`.
 
-- `POST /api/chat-prueba/:slug/mensaje` — `{ sesionId, mensaje: { tipo: "texto", texto } | { tipo: "ubicacion", latitud, longitud } }`
+- `POST /api/chat-prueba/:slug/mensaje` — `{ sesionId, mensaje: { tipo: "texto", texto } | { tipo: "ubicacion", latitud, longitud } | { tipo: "seleccion", id, titulo } }`
+  → `{ respuestas: [{ tipo: "texto" | "botones" | "lista", … }] }`
+- `GET /api/chat-prueba/:slug/comandas?sesionId=…` — comandas de los pedidos de esa sesión
+- `GET /api/restaurantes/:slug/menu/pdf` — menú en PDF generado desde la base de datos (Mantha lo manda si piden el menú completo y el restaurante no tiene tienda en línea; si la tiene, manda ese link con fotos)
 - `POST /api/chat-prueba/:slug/reiniciar` — `{ sesionId }`
 
 Cómo funciona: `NucleoService.procesarMensaje(restauranteId, clienteId, mensaje, canal)` es el núcleo que usarán
 igual el chat y WhatsApp. Claude (`claude-haiku-5-5`, tool use) solo decide qué herramienta llamar; el código busca
 productos con coincidencia aproximada, valida opciones obligatorias y extras, y calcula subtotal, envío, total y cambio.
 El menú, el resumen y la confirmación los arma el código y se le envían directo al cliente.
+La **comanda** se crea al confirmar el pedido (`confirmar_pedido` → pedido con folio y estado `nuevo`); la cocina la verá en el panel (fase 3).

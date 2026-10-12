@@ -70,6 +70,8 @@ const menuSchema = z.object({
       z.object({
         nombre: z.string().min(1),
         es_rollo: z.boolean().optional(),
+        // Grupos de opciones que aplican a todos los productos de la categoría (p. ej. "alga" en los rollos)
+        grupos: z.array(z.string()).optional(),
         productos: z.array(
           z.object({
             nombre: z.string().min(1),
@@ -108,6 +110,9 @@ function validarReferencias(menu: MenuJson): void {
   const extras = new Set(menu.extras_para_rollos.opciones.map((e) => e.nombre));
   const vistos = new Set<string>();
   for (const cat of menu.categorias) {
+    for (const g of cat.grupos ?? []) {
+      if (!menu.grupos_opciones[g]) errores.push(`La categoría "${cat.nombre}" usa el grupo inexistente "${g}"`);
+    }
     for (const p of cat.productos) {
       const clave = p.nombre.toLowerCase();
       if (vistos.has(clave)) errores.push(`Producto duplicado: "${p.nombre}"`);
@@ -322,10 +327,12 @@ async function seedMenu(
         prisma.productoGrupo.deleteMany({ where: { productoId: producto.id } }),
         prisma.productoExtra.deleteMany({ where: { productoId: producto.id } }),
       ];
-      if (p.grupos?.length) {
+      // Primero los grupos propios del producto y después los de su categoría, sin repetir.
+      const clavesGrupos = [...new Set([...(p.grupos ?? []), ...(cat.grupos ?? [])])];
+      if (clavesGrupos.length) {
         relaciones.push(
           prisma.productoGrupo.createMany({
-            data: p.grupos.map((clave, i) => ({ productoId: producto.id, grupoId: grupos.get(clave)!, orden: i })),
+            data: clavesGrupos.map((clave, i) => ({ productoId: producto.id, grupoId: grupos.get(clave)!, orden: i })),
           }),
         );
       }

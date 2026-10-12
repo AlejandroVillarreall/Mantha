@@ -25,8 +25,10 @@
 ## Reglas clave (de prompt-mantha.md)
 - **Claude NUNCA calcula precios ni inventa productos.** Solo decide qué herramienta llamar. El código busca los productos
   con coincidencia aproximada, valida los extras y calcula subtotal, envío y total.
-- Herramientas: `mostrar_categorias`, `mostrar_productos`, `agregar_producto`, `quitar_producto`, `ver_carrito`,
-  `guardar_datos_cliente`, `confirmar_pedido`, `hablar_con_persona`.
+- Herramientas: `mostrar_categorias`, `enviar_menu_completo`, `mostrar_productos`, `agregar_producto`, `quitar_producto`, `editar_producto`, `ver_carrito`,
+  `preguntar_con_botones`, `guardar_datos_cliente`, `confirmar_pedido`, `hablar_con_persona`.
+- Respuestas interactivas (`Respuesta` = texto | botones | lista) con los límites de WhatsApp (`LIMITES` en `src/nucleo/tipos.ts`).
+  Los toques de navegación del menú (`menu:N`, `cat:<nombre>:N`) los resuelve el código sin llamar a Claude.
 - Núcleo independiente del canal: `procesarMensaje(restauranteId, clienteId, mensaje)`. Lo usan igual el chat de prueba y WhatsApp.
 - Hay que preguntar **cada grupo de opciones obligatorio** antes de agregar un producto al carrito.
 - Extras: si el producto tiene extras permitidos, se ofrecen solo esos; si no, y es un rollo, todos los extras para rollos.
@@ -44,14 +46,14 @@ prisma/migrations/         Migración inicial (20261012000000_init)
 src/config/env.ts          Validación de variables de entorno
 src/prisma/                PrismaService global
 src/restaurantes/          GET /api/restaurantes, /api/restaurantes/:slug
-src/menu/                  GET /api/restaurantes/:slug/menu y /menu/por-confirmar
+src/menu/                  GET /api/restaurantes/:slug/menu, /menu/pdf (pdfkit, menu-pdf.ts) y /menu/por-confirmar
 src/common/                password.ts (scrypt), horario.ts (parseo y abierto/cerrado), dinero.ts (centavos), busqueda.ts (coincidencia aproximada)
 src/nucleo/                NucleoService.procesarMensaje(restauranteId, clienteId, mensaje, canal) — independiente del canal
 src/ia/                    IaService (loop de tool use con Claude), herramientas.service.ts (las 8 herramientas + Zod), prompt.ts
 src/conversaciones/        estado.ts (carrito/datos/historial validados con Zod), guardar/reiniciar conversación
-src/pedidos/               resumen.ts (TODO el cálculo de dinero), PedidosService.crear (folio en transacción)
+src/pedidos/               resumen.ts (TODO el cálculo de dinero), PedidosService.crear (folio en transacción), comanda.ts (vista de cocina)
 src/entregas/              costo de envío, ubicación, destino (aislado)
-src/chat-prueba/           POST /api/chat-prueba/:slug/mensaje y /reiniciar
+src/chat-prueba/           POST /api/chat-prueba/:slug/mensaje y /reiniciar, GET /comandas
 public/chat/index.html     Chat web estilo WhatsApp servido en /chat
 ```
 
@@ -85,12 +87,21 @@ Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate d
 - `hablar_con_persona` deja la conversación en `esperando_persona`: Mantha calla 1 h (o hasta reiniciar).
 - Variables nuevas: `ANTHROPIC_EFFORT`, `CHAT_PRUEBA_HABILITADO` (apagar en producción), `MANTHA_IGNORAR_HORARIO`.
 - `@nestjs/serve-static` va en la v5 (la v12 pide Nest 12).
+- Botones y listas (formato de WhatsApp) en el menú, las opciones obligatorias y la confirmación; `editar_producto` para cambiar
+  opciones o notas ("sin pepino"); vista de la comanda en el chat de prueba. Si una herramienta ya le mandó algo interactivo al
+  cliente (`fin_del_turno`) y nada falló, el turno termina sin volver a llamar a Claude.
+- Menú completo: si el restaurante tiene tienda en línea (`fuente_menu`, p. ej. OlaClick con fotos) se manda ese link;
+  si no, el menú en PDF generado desde la BD con pdfkit (siempre con precios vigentes); respuesta tipo `documento` con ruta relativa
+  (en la fase 4 hay que anteponer el dominio público para que WhatsApp lo descargue).
+- Grupo de opciones "Alga" (con/sin) asignado por categoría en el JSON (`"grupos"` a nivel categoría; el seed lo aplica a cada producto).
 
 ### ⏭️ Siguiente: Fase 3 — panel de cocina en `/panel/:slug`
 
 ### Pendientes
-- **7 datos POR CONFIRMAR con el restaurante** (se ven en `/api/restaurantes/crunchi-sushi/menu/por-confirmar`):
+- **8 datos POR CONFIRMAR con el restaurante** (se ven en `/api/restaurantes/crunchi-sushi/menu/por-confirmar`):
   - las opciones de proteína de los platillos salteados;
+  - a qué rollos aplica "con/sin alga" (hoy: Empanizados, con queso spicy, en tocino, Naturales y Horneados; no en promociones)
+    y si "sin alga" cambia el precio o la envoltura;
   - el precio de los extras en las 5 promociones de rollos.
 - Aviso de Prisma: `package.json#prisma` (configuración del seed) quedará obsoleto en Prisma 7. Funciona en la 6.19; migrar a `prisma.config.ts` al actualizar.
 - Plan gratuito de Supabase: se pausa tras ~7 días sin actividad (se reactiva con "Restore project").

@@ -88,6 +88,9 @@ export class IaService {
       // Se devuelve el contenido completo (incluidos los bloques de razonamiento) tal cual llegó.
       messages.push({ role: 'assistant', content: respuesta.content });
       const resultados: Anthropic.ToolResultBlockParam[] = [];
+      // El turno termina si algo ya le pidió respuesta al cliente (menú, botones, resumen) y nada falló.
+      let algoEsperaRespuesta = false;
+      let huboError = false;
       for (const llamada of llamadas) {
         let resultado: Record<string, unknown>;
         try {
@@ -96,6 +99,8 @@ export class IaService {
           this.logger.error(`Falló la herramienta ${llamada.name}`, error instanceof Error ? error.stack : error);
           resultado = { ok: false, error: 'Error interno del sistema. Discúlpate y pide que lo intente de nuevo.' };
         }
+        if (resultado.fin_del_turno === true) algoEsperaRespuesta = true;
+        else if (resultado.ok === false) huboError = true;
         this.logger.debug(`🔧 ${llamada.name} ${JSON.stringify(llamada.input)} → ${JSON.stringify(resultado).slice(0, 300)}`);
         resultados.push({
           type: 'tool_result',
@@ -104,6 +109,8 @@ export class IaService {
           is_error: resultado.ok === false ? true : undefined,
         });
       }
+      // Ya se le mandó al cliente algo que espera su respuesta: no hace falta que Claude escriba más.
+      if (algoEsperaRespuesta && !huboError) return;
       messages.push({ role: 'user', content: resultados });
     }
     this.logger.warn(`Se alcanzó el máximo de ${MAX_PASOS} pasos con herramientas (conv ${ctx.conversacionId})`);

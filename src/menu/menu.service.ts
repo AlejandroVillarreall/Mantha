@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { aCentavos } from '../common/dinero';
 import { PrismaService } from '../prisma/prisma.service';
 import { Catalogo, CategoriaCatalogo } from './catalogo';
+import { generarMenuPdf } from './menu-pdf';
 
 /** El menú cambia poco (solo al correr el seed); se guarda en memoria un rato para no consultarlo en cada mensaje. */
 const VIGENCIA_CATALOGO_MS = 60_000;
@@ -9,8 +10,31 @@ const VIGENCIA_CATALOGO_MS = 60_000;
 @Injectable()
 export class MenuService {
   private readonly cache = new Map<string, { catalogo: Catalogo; expira: number }>();
+  private readonly cachePdf = new Map<string, { pdf: Buffer; catalogo: Catalogo }>();
 
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Menú en PDF generado con los datos actuales. Se regenera solo si el catálogo cambió. */
+  async menuPdf(restauranteId: string): Promise<Buffer> {
+    const catalogo = await this.catalogo(restauranteId);
+    const guardado = this.cachePdf.get(restauranteId);
+    if (guardado?.catalogo === catalogo) return guardado.pdf;
+
+    const restaurante = await this.prisma.restaurante.findUniqueOrThrow({
+      where: { id: restauranteId },
+      include: { sucursales: { where: { activa: true }, orderBy: { nombre: 'asc' }, take: 1 } },
+    });
+    const sucursal = restaurante.sucursales[0];
+    const pdf = await generarMenuPdf({
+      restaurante: restaurante.nombre,
+      ciudad: restaurante.ciudad,
+      sucursal: sucursal ?? { nombre: restaurante.nombre, horarioTexto: '', dias: '' },
+      costoEnvio: aCentavos(restaurante.costoEnvioDefault),
+      catalogo,
+    });
+    this.cachePdf.set(restauranteId, { pdf, catalogo });
+    return pdf;
+  }
 
   async catalogo(restauranteId: string): Promise<Catalogo> {
     const guardado = this.cache.get(restauranteId);

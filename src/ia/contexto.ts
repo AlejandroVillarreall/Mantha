@@ -20,4 +20,6 @@ export interface ContextoTurno {
   abierto: boolean;
   /** Mensajes en orden: texto de Claude y mensajes armados por el código (menú, resumen, confirmación). */
   salida: { respuesta: Respuesta; paraHistorial: string }[];
+  /** Ya se envió una pregunta con botones o lista en este turno (solo una a la vez, para no revolver al cliente). */
+  preguntaEnviada?: boolean;
 }

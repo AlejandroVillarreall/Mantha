@@ -112,6 +112,15 @@
         "1 litro de té",
         "2 vasos de té con refill"
       ]
+    },
+    "alga": {
+      "nombre": "Alga",
+      "obligatorio": true,
+      "opciones": [
+        "Con alga",
+        "Sin alga"
+      ],
+      "nota": "POR CONFIRMAR: a qué rollos aplica y si \"sin alga\" cambia el precio o la envoltura"
     }
   },
   "extras_para_rollos": {
@@ -406,6 +415,9 @@
     },
     {
       "nombre": "Empanizados",
+      "grupos": [
+        "alga"
+      ],
       "productos": [
         {
           "nombre": "Mar y Tierra",
@@ -519,6 +531,9 @@
     },
     {
       "nombre": "Empanizados con queso spicy",
+      "grupos": [
+        "alga"
+      ],
       "productos": [
         {
           "nombre": "Piruje Roll",
@@ -549,6 +564,9 @@
     },
     {
       "nombre": "Empanizados en tocino",
+      "grupos": [
+        "alga"
+      ],
       "productos": [
         {
           "nombre": "Bacon Cheese",
@@ -589,6 +607,9 @@
     },
     {
       "nombre": "Naturales",
+      "grupos": [
+        "alga"
+      ],
       "productos": [
         {
           "nombre": "Kany Light",
@@ -695,6 +716,9 @@
     },
     {
       "nombre": "Horneados",
+      "grupos": [
+        "alga"
+      ],
       "productos": [
         {
           "nombre": "Salmoncito Hot",

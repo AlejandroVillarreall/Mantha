@@ -30,6 +30,7 @@
     "@nestjs/platform-express": "^11.2.7",
     "@nestjs/serve-static": "^5.0.5",
     "@prisma/client": "^6.19.3",
+    "pdfkit": "^0.20.2",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "^3.25.76"
@@ -39,6 +40,7 @@
     "@nestjs/schematics": "^11.1.0",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.5",
+    "@types/pdfkit": "^0.17.6",
     "prisma": "^6.19.3",
     "tsx": "^4.23.15",
     "typescript": "~5.8"

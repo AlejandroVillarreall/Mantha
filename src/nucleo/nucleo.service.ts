@@ -4,8 +4,9 @@ import { ConfigService } from '@nestjs/config';
 import { dentroDeHorario, horaLocal } from '../common/horario';
 import { Env } from '../config/env';
 import { ConversacionesService } from '../conversaciones/conversaciones.service';
-import { DatosCliente, leerCarrito, leerDatosCliente, leerHistorial } from '../conversaciones/estado';
+import { leerCarrito, leerDatosCliente, leerHistorial } from '../conversaciones/estado';
 import { ContextoTurno } from '../ia/contexto';
+import { HerramientasService } from '../ia/herramientas.service';
 import { IaService, SinApiKeyError } from '../ia/ia.service';
 import { MenuService } from '../menu/menu.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -34,6 +35,7 @@ export class NucleoService {
     private readonly menu: MenuService,
     private readonly conversaciones: ConversacionesService,
     private readonly ia: IaService,
+    private readonly herramientas: HerramientasService,
   ) {}
 
   procesarMensaje(restauranteId: string, clienteId: string, mensaje: MensajeEntrante, canal: Canal): Promise<Respuesta[]> {
@@ -90,7 +92,6 @@ export class NucleoService {
     }
 
     if (canal === 'whatsapp') datos.telefono = clienteId;
-    const textoCliente = this.textoParaClaude(mensaje, datos);
 
     const ctx: ContextoTurno = {
       restaurante,
@@ -105,6 +106,16 @@ export class NucleoService {
       salida: [],
     };
 
+    // Toques de navegación del menú (categorías, "ver más", "regresar"): se contestan sin Claude.
+    if (mensaje.tipo === 'seleccion' && this.herramientas.navegar(ctx, mensaje.id)) {
+      const mostrado = ctx.salida.map((s) => s.paraHistorial).filter(Boolean).join('\n');
+      historial.push({ rol: 'cliente', texto: `[Tocó "${mensaje.titulo}" en el menú]` }, { rol: 'mantha', texto: mostrado });
+      await this.conversaciones.guardar(conversacion.id, { estado, carrito, datos, historial });
+      return ctx.salida.map((s) => s.respuesta);
+    }
+
+    const textoCliente = this.textoParaClaude(ctx, mensaje);
+
     try {
       await this.ia.responder(ctx, historial, textoCliente);
     } catch (error) {
@@ -117,6 +128,10 @@ export class NucleoService {
     if (ctx.salida.length === 0 && ctx.estado === 'activa') {
       ctx.salida.push({ respuesta: texto('Perdón, no te entendí bien 😅 ¿Me lo repites?'), paraHistorial: '' });
     }
+
+    // Los botones y listas van al final, para que queden pegados a la caja de texto (como en WhatsApp).
+    const esInteractivo = (s: ContextoTurno['salida'][number]) => s.respuesta.tipo !== 'texto';
+    ctx.salida = [...ctx.salida.filter((s) => !esInteractivo(s)), ...ctx.salida.filter(esInteractivo)];
 
     // Si Mantha no alcanzó a decir nada (falla técnica), el mensaje no entra al historial: el cliente lo reenvía.
     const respuestaMantha = ctx.salida.map((s) => s.paraHistorial).filter(Boolean).join('\n');
@@ -132,8 +147,10 @@ export class NucleoService {
   }
 
   /** Convierte el mensaje a texto para Claude. La ubicación la guarda el código directamente. */
-  private textoParaClaude(mensaje: MensajeEntrante, datos: DatosCliente): string {
+  private textoParaClaude(ctx: ContextoTurno, mensaje: MensajeEntrante): string {
     if (mensaje.tipo === 'texto') return mensaje.texto;
+    if (mensaje.tipo === 'seleccion') return this.herramientas.textoDeSeleccion(ctx, mensaje);
+    const datos = ctx.datos;
     datos.ubicacion = { latitud: mensaje.latitud, longitud: mensaje.longitud };
     datos.tipoEntrega = 'domicilio';
     const lugar = [mensaje.nombre, mensaje.direccion].filter(Boolean).join(', ');
