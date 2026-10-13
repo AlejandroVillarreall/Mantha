@@ -19,7 +19,7 @@ export type MensajeEntrante = z.infer<typeof mensajeEntranteSchema>;
  * Lo que el sistema le contesta al cliente. Cada canal decide cómo mostrarlo.
  * Los límites son los de los mensajes interactivos de WhatsApp, para que la fase 4 los mande tal cual.
  */
-export type Respuesta = RespuestaTexto | RespuestaBotones | RespuestaLista | RespuestaDocumento;
+export type Respuesta = RespuestaTexto | RespuestaBotones | RespuestaLista | RespuestaDocumento | RespuestaPedirUbicacion;
 
 export interface RespuestaTexto {
   tipo: 'texto';
@@ -51,6 +51,12 @@ export interface RespuestaDocumento {
   tipo: 'documento';
   url: string;
   nombreArchivo: string;
+  texto: string;
+}
+
+/** Pide al cliente que comparta su ubicación (en WhatsApp: botón "Enviar ubicación", location_request_message). */
+export interface RespuestaPedirUbicacion {
+  tipo: 'pedir_ubicacion';
   texto: string;
 }
 

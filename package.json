@@ -18,7 +18,8 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
-    "panel:password": "tsx --env-file=.env prisma/cambiar-password-panel.ts"
+    "panel:password": "tsx --env-file=.env prisma/cambiar-password-panel.ts",
+    "whatsapp:numero": "tsx --env-file=.env prisma/configurar-whatsapp.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

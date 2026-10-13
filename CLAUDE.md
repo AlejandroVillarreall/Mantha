@@ -54,8 +54,10 @@ src/conversaciones/        estado.ts (carrito/datos/historial validados con Zod)
 src/pedidos/               resumen.ts (TODO el cálculo de dinero), PedidosService.crear (folio en transacción), comanda.ts (vista de cocina)
 src/entregas/              costo de envío, ubicación, destino, mensaje y link wa.me para la flotilla (aislado)
 src/chat-prueba/           POST /api/chat-prueba/:slug/mensaje y /reiniciar, GET /comandas y /pendientes (avisos del panel)
-src/notificaciones/        Avisos al cliente por su canal (chat de prueba: bandeja en memoria; WhatsApp: fase 4)
+src/notificaciones/        Avisos al cliente por su canal (chat de prueba: bandeja en memoria; WhatsApp: Cloud API)
 src/panel/                 Panel de cocina: página /panel/:slug, API /api/panel/:slug (sesión HMAC en cookie, guard)
+src/whatsapp/              Webhook GET/POST /webhook (firma, dedupe, 200 inmediato) y WhatsappApiService (Respuesta → Graph API)
+prisma/configurar-whatsapp.ts     npm run whatsapp:numero -- <slug> <phone_number_id> [número visible]
 prisma/cambiar-password-panel.ts  npm run panel:password -- <slug> <nueva>
 public/chat/index.html     Chat web estilo WhatsApp servido en /chat
 public/panel/index.html    Panel de cocina
@@ -110,28 +112,35 @@ Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate d
 - Los avisos se agregan al historial de la conversación para que Claude sepa qué se le dijo al cliente.
 - Probado contra Supabase con el pedido #4 (de prueba, quedó como entregado).
 
-### ⏭️ Siguiente: Fase 4 — WhatsApp Cloud API (el usuario confirmó empezarla en la próxima sesión)
-**Qué se va a probar:** el usuario le escribe a Mantha desde su celular y contesta por WhatsApp con las mismas listas y
-botones del chat de prueba; el pedido llega al panel y los avisos (en preparación / en camino / envío) le llegan por WhatsApp.
+### 🟡 Fase 4 — WhatsApp Cloud API: implementada, falta la prueba real (bloqueo de la cuenta de Meta) (13/10/2026)
+**Hecho y comprobado:**
+- `src/whatsapp/`: `GET /webhook` (verificación) y `POST /webhook` (firma `X-Hub-Signature-256` sobre rawBody con
+  `WHATSAPP_APP_SECRET`, 200 inmediato, proceso en segundo plano). Restaurante por `phone_number_id`; dedupe con `MensajeProcesado`
+  (se borran a los 3 días). Entrantes: texto, ubicación, `button_reply`/`list_reply`; audio/imagen/sticker → Claude pide que lo escriban.
+- `WhatsappApiService` (módulo aparte, lo usan el webhook y `NotificacionesService`): Respuesta → Graph API (texto, botones, lista,
+  documento con `URL_PUBLICA`, `location_request_message`). Marca leído + "escribiendo…". Celulares MX `521…` se envían a `52…`.
+- Respuesta nueva `pedir_ubicacion`: la manda el código cuando `guardar_datos_cliente` pone tipo_entrega=domicilio (en /chat: botón 📍).
+- Los estados `failed` del webhook se registran en la terminal con su código de error.
+- Probado en vivo: verificación del webhook ✅, botón "Probar" de Meta ✅, el "hola" real llega y Claude responde ✅,
+  Meta acepta el envío (200) ✅, pero **no se entrega: error 131031 "Business Account locked"**.
+- Ya se hizo: `npm run whatsapp:numero -- crunchi-sushi 1315391678331182`, `cloudflared` instalado (winget),
+  y se suscribió la app a la WABA (`POST /2281634245929034/subscribed_apps`; sin eso no llegaban los mensajes reales).
 
-**Lo que necesita el usuario (guiarlo paso a paso):**
-1. Cuenta de Meta for Developers + app de tipo WhatsApp Business. Meta da un número de prueba gratis y permite registrar
-   hasta 5 celulares destinatarios para probar.
-2. Dirección pública para el webhook mientras se prueba en local: túnel (p. ej. Cloudflare Tunnel `cloudflared`).
-3. Poner en `.env` (lo hace el usuario; **nunca pedir ni pegar estos valores en el chat**): `WHATSAPP_ACCESS_TOKEN`,
-   `WHATSAPP_VERIFY_TOKEN` (lo inventa él), `WHATSAPP_APP_SECRET`; y el `phone_number_id` en el restaurante
-   (`whatsapp_phone_number_id`; el seed solo lo pone al crear — habrá que actualizarlo).
+**Datos de Meta (no son secretos):** app "Mantha" 1105716078501670 · WABA 2281634245929034 · phone_number_id 1315391678331182
+(número de prueba +1 555-659-2927) · negocio 1600069411611755. Celular de prueba del usuario registrado en "Para".
 
-**Qué hay que implementar (ver prompt-mantha.md → Fase 4):**
-- `GET /webhook` (verificación con VERIFY_TOKEN) y `POST /webhook`: validar `X-Hub-Signature-256` con APP_SECRET sobre el
-  cuerpo crudo (necesita rawBody en Nest), responder 200 de inmediato y procesar sin bloquear.
-- Identificar el restaurante por `phone_number_id`; dedupe con la tabla `MensajeProcesado`.
-- Entrantes: texto, ubicación e interactivos (`button_reply` / `list_reply` → `{ tipo: 'seleccion', id, titulo }`).
-- Salientes: mapear `Respuesta` → Graph API: texto (`preview_url` si `vistaPrevia`), botones (`interactive.button`),
-  lista (`interactive.list`), documento (anteponer la URL pública a la ruta relativa). Pedir ubicación con
-  `location_request_message`. Los límites ya están en `LIMITES` (src/nucleo/tipos.ts).
-- `NotificacionesService.avisar` canal `whatsapp`: enviar por la Cloud API (hoy solo deja un warning).
-- Variable nueva probable: URL pública base (para documentos y links).
+**Para retomar mañana:**
+1. El usuario debe destrabar la cuenta en Meta (según `health_status` de la WABA):
+   - 131000: completar Nombre legal, País y Sitio web en business.facebook.com → Configuración → Información del negocio.
+   - 141006: agregar método de pago (Configuración → Pagos o WhatsApp Manager → Facturación).
+   - 141010: verificación del negocio — solo si sigue bloqueado después de lo anterior.
+   Revisar con: `GET /v23.0/2281634245929034?fields=health_status` (con el token del .env, sin mostrarlo) hasta ver `AVAILABLE`.
+2. El token temporal caduca en 24 h (y quedó expuesto en el chat): generar uno nuevo y ponerlo en `.env`.
+3. Abrir el túnel (`"/c/Program Files (x86)/cloudflared/cloudflared.exe" tunnel --url http://localhost:3000`): la URL cambia,
+   hay que actualizar `URL_PUBLICA` en `.env` **y** la URL del webhook en Meta (WhatsApp → Configuración).
+4. `npm run start:dev` y probar el recorrido completo desde el celular (menú, opciones, ubicación, PDF, confirmar, panel → avisos).
+5. Al terminar: `MANTHA_IGNORAR_HORARIO=false` en `.env`. Luego commit "Fase 4 probada" y pasar a la Fase 5.
+- Ojo: si el usuario tiene el `.env` abierto en su editor y guarda, se pierden los cambios hechos desde fuera (ya pasó).
 
 **Después:** Fase 5 (Render). Idea pendiente que se le ofreció al usuario: pruebas automáticas de cálculos de dinero y carrito.
 
@@ -149,6 +158,10 @@ botones del chat de prueba; el pedido llega al panel y los avisos (en preparaci�
   ✅ Resuelto. El usuario debe ser `postgres.<ref-del-proyecto>`, sin corchetes.
 - **`Cannot find module dist/main`:** `incremental: true` + `deleteOutDir` dejaban un `.tsbuildinfo` que evitaba compilar.
   ✅ Resuelto quitando `incremental` del tsconfig.
+- **WhatsApp: el botón "Probar" de Meta llega pero los mensajes reales no:** la app no estaba suscrita a la WABA.
+  ✅ Resuelto con `POST /v23.0/<WABA_ID>/subscribed_apps` (con el token). Se revisa con `GET` al mismo endpoint.
+- **WhatsApp acepta el envío (200) pero no llega:** el error real viene después en un estado `failed` del webhook (ya se registra).
+  Revisar `GET /<WABA_ID>?fields=health_status` para ver por qué la cuenta está bloqueada.
 - **`prepared statement "s0" already exists`:** pasa sin `pgbouncer=true` detrás de un pooler. Mantenerlo en `DATABASE_URL`.
 
 ## Entorno del usuario (Windows)

@@ -305,6 +305,11 @@
         const boton = crear('button', '', '☰ ' + r.boton);
         boton.addEventListener('click', () => abrirLista(r));
         acciones.appendChild(boton);
+        alFinal(acciones);      } else if (r.tipo === 'pedir_ubicacion') {
+        const acciones = crear('div', 'acciones');
+        const boton = crear('button', '', '📍 Enviar ubicación');
+        boton.addEventListener('click', () => { if (!ocupado) enviarUbicacion(); });
+        acciones.appendChild(boton);
         alFinal(acciones);
       }
     }

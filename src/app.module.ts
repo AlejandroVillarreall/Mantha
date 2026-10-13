@@ -9,6 +9,7 @@ import { MenuModule } from './menu/menu.module';
 import { PanelModule } from './panel/panel.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RestaurantesModule } from './restaurantes/restaurantes.module';
+import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 // Páginas HTML simples en /public (relativo a dist/ al compilar y a src/ en desarrollo)
 const PUBLIC = join(__dirname, '..', 'public');
@@ -22,6 +23,7 @@ const PUBLIC = join(__dirname, '..', 'public');
     MenuModule,
     ChatPruebaModule,
     PanelModule,
+    WhatsappModule,
   ],
   controllers: [AppController],
 })

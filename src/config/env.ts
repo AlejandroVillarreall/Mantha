@@ -35,6 +35,12 @@ const envSchema = z.object({
   WHATSAPP_VERIFY_TOKEN: z.string().optional(),
   WHATSAPP_APP_SECRET: z.string().optional(),
   WHATSAPP_API_VERSION: z.string().default('v23.0'),
+  // Dirección pública de la app (p. ej. https://mantha.onrender.com o la del túnel). WhatsApp descarga
+  // de ahí los documentos (menú en PDF). Sin "/" al final.
+  URL_PUBLICA: z.preprocess(
+    (v) => (v === '' ? undefined : typeof v === 'string' ? v.replace(/\/+$/, '') : v),
+    z.string().url().optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -796,6 +796,27 @@ export class HerramientasService {
 
     const resumen = this.resumen(ctx);
     const pedirUbicacion = d.tipoEntrega === 'domicilio' && !d.ubicacion && !d.direccion;
+    // Recién eligió domicilio: el código le manda el botón para compartir su ubicación y el turno termina ahí.
+    if (pedirUbicacion && a.tipo_entrega === 'domicilio' && !ctx.preguntaEnviada) {
+      ctx.preguntaEnviada = true;
+      this.enviar(
+        ctx,
+        {
+          tipo: 'pedir_ubicacion',
+          texto:
+            '📍 ¿A dónde te lo llevamos? Toca el botón para compartir tu ubicación.\n' +
+            'Si prefieres, escríbeme tu dirección con referencias (color de la casa, entre qué calles).',
+        },
+        '[Se le pidió su ubicación con el botón "Enviar ubicación"]',
+      );
+      return {
+        ok: true,
+        datos_guardados: { nombre: d.nombre, tipo_entrega: d.tipoEntrega },
+        enviado_al_cliente: true,
+        nota: 'El cliente ya ve el botón para mandar su ubicación; no escribas nada más.',
+        fin_del_turno: true,
+      };
+    }
     return {
       ok: true,
       datos_guardados: {
