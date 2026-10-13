@@ -110,7 +110,30 @@ Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate d
 - Los avisos se agregan al historial de la conversación para que Claude sepa qué se le dijo al cliente.
 - Probado contra Supabase con el pedido #4 (de prueba, quedó como entregado).
 
-### ⏭️ Siguiente: Fase 4 — WhatsApp Cloud API
+### ⏭️ Siguiente: Fase 4 — WhatsApp Cloud API (el usuario confirmó empezarla en la próxima sesión)
+**Qué se va a probar:** el usuario le escribe a Mantha desde su celular y contesta por WhatsApp con las mismas listas y
+botones del chat de prueba; el pedido llega al panel y los avisos (en preparación / en camino / envío) le llegan por WhatsApp.
+
+**Lo que necesita el usuario (guiarlo paso a paso):**
+1. Cuenta de Meta for Developers + app de tipo WhatsApp Business. Meta da un número de prueba gratis y permite registrar
+   hasta 5 celulares destinatarios para probar.
+2. Dirección pública para el webhook mientras se prueba en local: túnel (p. ej. Cloudflare Tunnel `cloudflared`).
+3. Poner en `.env` (lo hace el usuario; **nunca pedir ni pegar estos valores en el chat**): `WHATSAPP_ACCESS_TOKEN`,
+   `WHATSAPP_VERIFY_TOKEN` (lo inventa él), `WHATSAPP_APP_SECRET`; y el `phone_number_id` en el restaurante
+   (`whatsapp_phone_number_id`; el seed solo lo pone al crear — habrá que actualizarlo).
+
+**Qué hay que implementar (ver prompt-mantha.md → Fase 4):**
+- `GET /webhook` (verificación con VERIFY_TOKEN) y `POST /webhook`: validar `X-Hub-Signature-256` con APP_SECRET sobre el
+  cuerpo crudo (necesita rawBody en Nest), responder 200 de inmediato y procesar sin bloquear.
+- Identificar el restaurante por `phone_number_id`; dedupe con la tabla `MensajeProcesado`.
+- Entrantes: texto, ubicación e interactivos (`button_reply` / `list_reply` → `{ tipo: 'seleccion', id, titulo }`).
+- Salientes: mapear `Respuesta` → Graph API: texto (`preview_url` si `vistaPrevia`), botones (`interactive.button`),
+  lista (`interactive.list`), documento (anteponer la URL pública a la ruta relativa). Pedir ubicación con
+  `location_request_message`. Los límites ya están en `LIMITES` (src/nucleo/tipos.ts).
+- `NotificacionesService.avisar` canal `whatsapp`: enviar por la Cloud API (hoy solo deja un warning).
+- Variable nueva probable: URL pública base (para documentos y links).
+
+**Después:** Fase 5 (Render). Idea pendiente que se le ofreció al usuario: pruebas automáticas de cálculos de dinero y carrito.
 
 ### Pendientes
 - **8 datos POR CONFIRMAR con el restaurante** (se ven en `/api/restaurantes/crunchi-sushi/menu/por-confirmar`):
