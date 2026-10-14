@@ -129,18 +129,31 @@ Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate d
 **Datos de Meta (no son secretos):** app "Mantha" 1105716078501670 · WABA 2281634245929034 · phone_number_id 1315391678331182
 (número de prueba +1 555-659-2927) · negocio 1600069411611755. Celular de prueba del usuario registrado en "Para".
 
-**Para retomar mañana:**
-1. El usuario debe destrabar la cuenta en Meta (según `health_status` de la WABA):
-   - 131000: completar Nombre legal, País y Sitio web en business.facebook.com → Configuración → Información del negocio.
-   - 141006: agregar método de pago (Configuración → Pagos o WhatsApp Manager → Facturación).
+**Segunda prueba (13/10/2026, noche) — se guardó como versión `v0.1`:**
+- Token temporal nuevo (caduca 14/10/2026). 131000 ya no aparece (datos del negocio completos).
+- Se volvió a probar todo: túnel → webhook verificado ✅, "Probar" de Meta ✅ (llega con phone_number_id falso 123456123),
+  el "hola" real llega y Claude responde ✅.
+- Salió 131030 "Recipient phone number not in allowed list": se arregló volviendo a dar de alta el celular en "Para".
+- Sigue **131031 Business Account locked**. `health_status`: WABA BLOCKED por **141006 (método de pago)** aunque el usuario dice que
+  ya agregó la tarjeta; negocio LIMITED por 141010 (verificación `pending_submission`). Desde el código ya no hay nada que hacer.
+- Sospecha: la tarjeta quedó en otra cuenta (anuncios u otro negocio) o Meta tarda en actualizar. Revisar en WhatsApp Manager →
+  cuenta "Test WhatsApp Business Account" → Método de pago.
+
+**Para retomar WhatsApp:**
+1. Destrabar la cuenta en Meta (según `health_status` de la WABA):
+   - 141006: método de pago en la WABA correcta (WhatsApp Manager → Facturación / Método de pago).
    - 141010: verificación del negocio — solo si sigue bloqueado después de lo anterior.
    Revisar con: `GET /v23.0/2281634245929034?fields=health_status` (con el token del .env, sin mostrarlo) hasta ver `AVAILABLE`.
-2. El token temporal caduca en 24 h (y quedó expuesto en el chat): generar uno nuevo y ponerlo en `.env`.
+2. Token: mejor uno permanente de un usuario del sistema (Configuración del negocio → Usuarios del sistema), con
+   `whatsapp_business_messaging` y `whatsapp_business_management`.
 3. Abrir el túnel (`"/c/Program Files (x86)/cloudflared/cloudflared.exe" tunnel --url http://localhost:3000`): la URL cambia,
    hay que actualizar `URL_PUBLICA` en `.env` **y** la URL del webhook en Meta (WhatsApp → Configuración).
 4. `npm run start:dev` y probar el recorrido completo desde el celular (menú, opciones, ubicación, PDF, confirmar, panel → avisos).
 5. Al terminar: `MANTHA_IGNORAR_HORARIO=false` en `.env`. Luego commit "Fase 4 probada" y pasar a la Fase 5.
 - Ojo: si el usuario tiene el `.env` abierto en su editor y guarda, se pierden los cambios hechos desde fuera (ya pasó).
+  Al revés también: si pega algo en el `.env` y no guarda (Ctrl+S), la app sigue con lo viejo (ya pasó con el token).
+- Un mensaje real que llega y se procesa bien no deja rastro en el log (solo errores y el `DEBUG [IaService]` de Claude);
+  para confirmar que llegó, ver la tabla `MensajeProcesado`.
 
 **Después:** Fase 5 (Render). Idea pendiente que se le ofreció al usuario: pruebas automáticas de cálculos de dinero y carrito.
 
