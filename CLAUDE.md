@@ -175,14 +175,16 @@ Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate d
   `window.print()` + CSS `@media print`. Sin diálogo: Chrome con `--kiosk-printing` (guía en `docs/impresora-de-tickets.md`).
   Más adelante: impresoras en la nube (Epson/Star CloudPRNT) para no necesitar computadora.
 
-### 🟡 Fase 5 — Render: configuración lista, falta el primer despliegue del usuario (14/10/2026)
+### ✅ Fase 5 — Render: desplegado en https://mantha.onrender.com (14/10/2026)
 - `render.yaml` (Blueprint): web service Node, región oregon, plan free, `healthCheckPath: /health`, autoDeploy.
   Build: `npm ci --include=dev && npm run render:build` (= `nest build` + `prisma migrate deploy`; el plan free no tiene pre-deploy).
   Start: `npm start`. Secretos con `sync: false`; `PANEL_SESION_SECRETO` con `generateValue`; `CHAT_PRUEBA_HABILITADO=true` para demos.
 - `URL_PUBLICA` vacía → se usa `RENDER_EXTERNAL_URL` (en `validarEnv`). `engines.node` >= 22.
 - Probado en local en modo producción (puerto 3100): /health, /chat, /panel y el PDF del menú responden 200.
 - Guía paso a paso: `docs/despliegue-render.md` (plan free se duerme a los 15 min; UptimeRobot a /health lo evita).
-- Al terminar: poner la URL de Render en el webhook de Meta y dejar de usar el túnel.
+- Comprobado en Render: /health, /chat, /panel, PDF del menú, webhook rechaza token incorrecto, y fuera de horario contesta "cerrado".
+- Falta: probar un pedido con Claude en Render dentro del horario (o con `MANTHA_IGNORAR_HORARIO=true` en Render, y regresarlo a false);
+  cuando Meta desbloquee la cuenta, poner `https://mantha.onrender.com/webhook` en Meta (ya no se usa el túnel).
 
 ### Pendientes
 - **8 datos POR CONFIRMAR con el restaurante** (se ven en `/api/restaurantes/crunchi-sushi/menu/por-confirmar`):
