@@ -9,6 +9,7 @@ import { ContextoTurno } from '../ia/contexto';
 import { HerramientasService } from '../ia/herramientas.service';
 import { IaService, SinApiKeyError } from '../ia/ia.service';
 import { MenuService } from '../menu/menu.service';
+import { PagosService } from '../pagos/pagos.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RestaurantesService } from '../restaurantes/restaurantes.service';
 import { MensajeEntrante, Respuesta } from './tipos';
@@ -36,6 +37,7 @@ export class NucleoService {
     private readonly conversaciones: ConversacionesService,
     private readonly ia: IaService,
     private readonly herramientas: HerramientasService,
+    private readonly pagos: PagosService,
   ) {}
 
   procesarMensaje(restauranteId: string, clienteId: string, mensaje: MensajeEntrante, canal: Canal): Promise<Respuesta[]> {
@@ -114,7 +116,29 @@ export class NucleoService {
       return ctx.salida.map((s) => s.respuesta);
     }
 
-    const textoCliente = this.textoParaClaude(ctx, mensaje);
+    // Foto o PDF: se guarda como comprobante. Si ya hay pedido por transferencia, el código contesta sin Claude.
+    let textoCliente: string;
+    if (mensaje.tipo === 'archivo') {
+      const { folio } = await this.pagos.guardarComprobante({
+        restauranteId,
+        conversacionId: conversacion.id,
+        mime: mensaje.mime,
+        datos: Buffer.from(mensaje.datos, 'base64'),
+        nombreArchivo: mensaje.nombre,
+      });
+      if (folio !== null) {
+        const gracias = `🧾 ¡Gracias! Recibí tu comprobante del pedido *#${folio}*. El equipo lo revisa y en cuanto lo valide seguimos con tu pedido 🙌`;
+        historial.push({ rol: 'cliente', texto: '[Mandó su comprobante de transferencia]' }, { rol: 'mantha', texto: gracias });
+        await this.conversaciones.guardar(conversacion.id, { estado, carrito, datos, historial });
+        return [texto(gracias)];
+      }
+      textoCliente =
+        ctx.datos.formaPago === 'transferencia'
+          ? '[El cliente mandó su comprobante de transferencia. Ya quedó guardado y se adjunta a su pedido al confirmarlo. Agradécele en una línea y sigue con lo que falte.]'
+          : '[El cliente mandó una foto o un archivo; no puedes verlo. Si es un comprobante de pago, ya quedó guardado y se adjunta a su pedido cuando lo confirme pagando por transferencia. Si no, pídele amablemente que escriba lo que necesita.]';
+    } else {
+      textoCliente = this.textoParaClaude(ctx, mensaje);
+    }
 
     try {
       await this.ia.responder(ctx, historial, textoCliente);
@@ -147,7 +171,7 @@ export class NucleoService {
   }
 
   /** Convierte el mensaje a texto para Claude. La ubicación la guarda el código directamente. */
-  private textoParaClaude(ctx: ContextoTurno, mensaje: MensajeEntrante): string {
+  private textoParaClaude(ctx: ContextoTurno, mensaje: Exclude<MensajeEntrante, { tipo: 'archivo' }>): string {
     if (mensaje.tipo === 'texto') return mensaje.texto;
     if (mensaje.tipo === 'seleccion') return this.herramientas.textoDeSeleccion(ctx, mensaje);
     const datos = ctx.datos;

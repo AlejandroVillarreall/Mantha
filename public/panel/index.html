@@ -92,6 +92,8 @@
     .envio input { width: 76px; padding: 4px 6px; border: 1px solid var(--borde); border-radius: 6px; text-align: right; background: var(--fondo); color: var(--texto); }
     .pago { margin-top: 8px; font-size: 14px; }
     .alerta { color: var(--acento); font-weight: 700; }
+    .comprobantes { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+    .comprobantes a { color: #0b7a3e; font-weight: 700; }
     .entrega { font-size: 14px; display: grid; gap: 4px; }
     .entrega a { color: var(--azul); }
     .acciones { display: grid; gap: 8px; }
@@ -101,6 +103,36 @@
     .flotilla { background: #25d366; color: #073b1e; border-radius: 8px; padding: 9px; font-weight: 700; }
     .peligro { color: var(--acento); }
     .enviado { font-size: 13px; color: var(--verde); font-weight: 600; }
+
+    .activo { border-color: var(--verde); color: var(--verde); font-weight: 700; }
+
+    /* Ticket de comanda: solo existe al imprimir (impresora térmica de 80 o 58 mm, o una hoja normal) */
+    #ticket { display: none; }
+    @media print {
+      @page { margin: 0; }
+      html, body { background: #fff !important; color: #000 !important; }
+      body > :not(#ticket) { display: none !important; }
+      #ticket { display: block; }
+    }
+    .ticket {
+      width: var(--ancho-ticket, 72mm); padding: 2mm 1mm 6mm; font-family: "Courier New", ui-monospace, monospace;
+      font-size: 12pt; line-height: 1.25; color: #000; break-after: page; page-break-after: always;
+    }
+    .ticket:last-child { break-after: auto; page-break-after: auto; }
+    .ticket.angosto { --ancho-ticket: 48mm; font-size: 10pt; }
+    .ticket.angosto .t-folio { font-size: 1.8em; }
+    .ticket .t-centro { text-align: center; }
+    .ticket .t-negocio { font-weight: 700; font-size: 1.1em; }
+    .ticket .t-folio { font-size: 2.3em; font-weight: 900; line-height: 1.1; margin: 1mm 0; white-space: nowrap; }
+    .ticket .t-grande { font-size: 1.25em; font-weight: 900; border: 2px solid #000; padding: .5mm 0; margin-top: 1mm; }
+    .ticket .t-linea { border-top: 1px dashed #000; margin: 2mm 0; }
+    .ticket .t-item { font-weight: 700; margin-top: 1.5mm; }
+    .ticket .t-sub { padding-left: 4mm; }
+    .ticket .t-nota { padding-left: 4mm; font-weight: 900; text-transform: uppercase; }
+    .ticket .t-fila { display: flex; justify-content: space-between; gap: 2mm; }
+    .ticket .t-total { font-weight: 900; font-size: 1.2em; }
+    .ticket .t-alerta { border: 2px solid #000; text-align: center; font-weight: 900; padding: 1mm; margin-top: 2mm; }
+    .ticket .t-pie { font-size: .8em; text-align: center; margin-top: 3mm; }
 
     .aviso {
       position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--texto); color: var(--tarjeta);
@@ -123,6 +155,8 @@
     <header>
       <h1><span id="nombre">Cocina</span><small id="estadoConexion">Conectando…</small></h1>
       <button class="boton-chico" id="sonido" type="button">🔔 Sonido</button>
+      <button class="boton-chico" id="autoImprimir" type="button" title="Imprime solo cada pedido nuevo que llegue">🖨️ Imprimir solo: no</button>
+      <button class="boton-chico" id="anchoTicket" type="button" title="Ancho del rollo de la impresora de tickets">🧻 80 mm</button>
       <button class="boton-chico" id="salir" type="button">Salir</button>
     </header>
     <div class="pestanas" role="tablist">
@@ -133,6 +167,7 @@
   </div>
 
   <div class="aviso" id="aviso" hidden></div>
+  <div id="ticket" aria-hidden="true"></div>
 
   <script>
     'use strict';
@@ -171,7 +206,7 @@
         else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
         else e.setAttribute(k, v === true ? '' : v);
       }
-      for (const h of hijos.flat()) if (h !== null && h !== undefined && h !== false) e.append(h instanceof Node ? h : String(h));
+      for (const h of hijos.flat(Infinity)) if (h !== null && h !== undefined && h !== false) e.append(h instanceof Node ? h : String(h));
       return e;
     }
     function dinero(centavos) {
@@ -290,6 +325,97 @@
       pintar();
     }));
 
+    // ── Impresión de comandas (ticket) ──
+    // Con Chrome abierto con --kiosk-printing, window.print() imprime directo en la impresora predeterminada, sin preguntar.
+    let anchoTicket = leer('mantha-panel-ancho', 80);           // 80 o 58 (mm del rollo)
+    let autoImprimir = leer('mantha-panel-auto-' + slug, null); // null = apagado; si no, desde cuándo (ms) imprime solo
+    const impresos = new Set(leer('mantha-panel-impresos-' + slug, []));
+
+    function pintarBotonesImpresion() {
+      const b = $('autoImprimir');
+      b.textContent = autoImprimir ? '🖨️ Imprimir solo: sí' : '🖨️ Imprimir solo: no';
+      b.classList.toggle('activo', !!autoImprimir);
+      $('anchoTicket').textContent = '🧻 ' + anchoTicket + ' mm';
+    }
+    $('autoImprimir').addEventListener('click', () => {
+      // Al encenderlo no se imprimen los pedidos que ya estaban, solo los que lleguen de aquí en adelante.
+      autoImprimir = autoImprimir ? null : Date.now();
+      guardar('mantha-panel-auto-' + slug, autoImprimir);
+      pintarBotonesImpresion();
+      avisar(autoImprimir ? '🖨️ Los pedidos nuevos se imprimirán solos' : 'Impresión automática apagada');
+    });
+    $('anchoTicket').addEventListener('click', () => {
+      anchoTicket = anchoTicket === 80 ? 58 : 80;
+      guardar('mantha-panel-ancho', anchoTicket);
+      pintarBotonesImpresion();
+    });
+
+    function ticket(p) {
+      const t = (clase, ...hijos) => el('div', { class: clase }, ...hijos);
+      const fila = (a, b, clase) => el('div', { class: 't-fila ' + (clase || '') }, el('span', {}, a), el('span', {}, b));
+      const fecha = new Date(p.creado).toLocaleString('es-MX', {
+        day: '2-digit', month: '2-digit', hour: 'numeric', minute: '2-digit', timeZone: datos.restaurante.zonaHoraria,
+      });
+      const e = p.entrega || {};
+
+      let pago;
+      if (p.formaPago === 'transferencia') {
+        pago = [t('', 'Pago: TRANSFERENCIA'),
+          p.comprobantes.length ? t('', 'Comprobante recibido') : t('t-alerta', 'PAGO PENDIENTE', el('br'), 'falta comprobante')];
+      } else {
+        pago = [t('', 'Pago: EFECTIVO'),
+          p.pagaCon !== null ? t('', 'Paga con ' + dinero(p.pagaCon) + (p.cambio !== null ? ' - cambio ' + dinero(p.cambio) : '')) : null,
+          p.noAlcanza ? t('t-alerta', 'OJO: con ' + dinero(p.pagaCon) + ' no alcanza') : null];
+      }
+
+      return el('div', { class: 'ticket' + (anchoTicket === 58 ? ' angosto' : '') },
+        t('t-centro t-negocio', datos.restaurante.nombre),
+        t('t-centro t-folio', 'COMANDA #' + p.folio),
+        t('t-centro', fecha + ' · ' + (p.canal === 'whatsapp' ? 'WhatsApp' : 'Chat')),
+        t('t-centro t-grande', p.tipoEntrega === 'domicilio' ? 'A DOMICILIO' : 'PARA RECOGER'),
+        t('t-linea'),
+        t('', 'Cliente: ' + p.cliente.nombre),
+        p.cliente.telefono ? t('', 'Tel: ' + p.cliente.telefono) : null,
+        p.tipoEntrega === 'domicilio' ? [
+          e.direccion ? t('', 'Dir: ' + e.direccion) : null,
+          e.referencias ? t('', 'Ref: ' + e.referencias) : null,
+          e.maps ? t('', 'Ubicación enviada por WhatsApp') : null,
+        ] : null,
+        t('t-linea'),
+        p.items.map((i) => [
+          fila(i.cantidad + ' x ' + i.nombre, dinero(i.importe), 't-item'),
+          i.opciones.map((o) => t('t-sub', '- ' + o)),
+          i.extras.map((x) => t('t-sub', '+ ' + x)),
+          i.notas ? t('t-nota', '!! ' + i.notas) : null,
+        ]),
+        t('t-linea'),
+        fila('Subtotal', dinero(p.subtotal)),
+        p.tipoEntrega === 'domicilio' ? fila('Envío', dinero(p.envio)) : null,
+        fila('TOTAL', dinero(p.total), 't-total'),
+        pago,
+        t('t-pie', 'Impreso ' + new Date().toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', timeZone: datos.restaurante.zonaHoraria }) + ' · Mantha'));
+    }
+
+    // Imprime uno o varios pedidos en un solo trabajo (un ticket por página; la impresora corta entre ellos).
+    function imprimir(pedidos) {
+      if (!pedidos.length) return;
+      $('ticket').replaceChildren(...pedidos.map(ticket));
+      window.print();
+      $('ticket').replaceChildren();
+      for (const p of pedidos) impresos.add(p.id);
+      guardar('mantha-panel-impresos-' + slug, [...impresos].slice(-300));
+      pintar();
+    }
+
+    function imprimirNuevos() {
+      if (!autoImprimir) return;
+      const porImprimir = datos.pedidos
+        .filter((p) => EN_CURSO.includes(p.estado) && !impresos.has(p.id) && new Date(p.creado).getTime() >= autoImprimir)
+        .sort((a, b) => a.folio - b.folio);
+      // Se imprime después de pintar, para que la pantalla ya muestre el pedido nuevo.
+      if (porImprimir.length) setTimeout(() => imprimir(porImprimir), 300);
+    }
+
     // ── Datos ──
     async function cargar() {
       clearTimeout(temporizador);
@@ -300,6 +426,7 @@
         $('nombre').textContent = datos.restaurante.nombre + ' · Cocina';
         document.title = tituloPestana();
         pintar();
+        imprimirNuevos();
       } catch (e) {
         if (e.message === 'sin sesión') return;
         $('estadoConexion').textContent = '⚠️ Sin conexión, reintentando…';
@@ -382,7 +509,12 @@
       }
 
       let pago;
-      if (p.formaPago === 'transferencia') pago = el('div', { class: 'pago' }, '💳 Transferencia');
+      if (p.formaPago === 'transferencia') pago = el('div', { class: 'pago' }, '💳 Transferencia',
+        p.comprobantes.length
+          ? el('div', { class: 'comprobantes' }, ...p.comprobantes.map((c, i) =>
+              el('a', { href: api + '/pedidos/' + encodeURIComponent(p.id) + '/comprobantes/' + encodeURIComponent(c.id), target: '_blank', rel: 'noopener' },
+                '🧾 Ver comprobante' + (p.comprobantes.length > 1 ? ' ' + (i + 1) : ''))))
+          : el('div', { class: 'alerta' }, '⏳ Esperando comprobante'));
       else pago = el('div', { class: 'pago' }, '💵 Efectivo',
         p.pagaCon !== null ? ', paga con ' + dinero(p.pagaCon) : '',
         p.cambio !== null ? ' → cambio ' + dinero(p.cambio) : '',
@@ -408,6 +540,8 @@
           el('a', { class: 'flotilla', href: p.flotilla.link, target: '_blank', rel: 'noopener', onclick: () => marcarFlotilla(p) }, '🛵 Enviar a flotilla'),
           el('button', { type: 'button', class: 'boton-chico', onclick: () => copiar(p) }, '📋 Copiar')) : null,
         p.entrega && p.entrega.enviadoAFlotilla ? el('div', { class: 'enviado' }, '✓ Enviado a la flotilla a las ' + hora(p.entrega.enviadoAFlotilla)) : null,
+        el('button', { type: 'button', class: 'boton-chico', onclick: () => imprimir([p]) },
+          impresos.has(p.id) ? '🖨️ Volver a imprimir comanda' : '🖨️ Imprimir comanda'),
         enCurso ? el('button', { type: 'button', class: 'boton-chico peligro', onclick: (ev) => {
           if (confirm('¿Cancelar el pedido #' + p.folio + '?')) cambiarEstado(p, 'cancelado', ev.currentTarget);
         } }, 'Cancelar pedido') : null,
@@ -501,6 +635,7 @@
       $('pantallaPanel').hidden = false;
       conocidos = null;
       pintarBotonSonido();
+      pintarBotonesImpresion();
       cargar();
     }
 

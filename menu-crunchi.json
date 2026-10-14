@@ -6,6 +6,13 @@
     "whatsapp_actual": "526675759003",
     "costo_envio_default": 50,
     "fuente_menu": "https://crunchisushi.ola.click/products",
+    "transferencia": {
+      "banco": "BanCoppel",
+      "titular": "Crunchi Sushi",
+      "cuenta": "2343323",
+      "clabe": "137730000023433231",
+      "nota": "POR CONFIRMAR: datos inventados para la demo; poner los reales del restaurante."
+    },
     "nota": "Precios en MXN tomados del menú de OlaClick el 12/10/2026. Los costos marcados como POR CONFIRMAR deben validarse con el restaurante. Por ahora solo está activa la sucursal Plaza Tec de Culiacán."
   },
   "sucursales": [

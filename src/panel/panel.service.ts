@@ -29,6 +29,8 @@ export interface PedidoVista {
   formaPago: 'efectivo' | 'transferencia';
   pagaCon: Centavos | null;
   cambio: Centavos | null;
+  /** Comprobantes de transferencia que mandó el cliente (el archivo se pide aparte). */
+  comprobantes: { id: string; mime: string; recibido: string }[];
   /** Paga en efectivo con un billete que ya no alcanza (p. ej. después de subir el envío). */
   noAlcanza: boolean;
   entrega: {
@@ -143,6 +145,7 @@ export class PanelService {
         formaPago: p.formaPago,
         pagaCon,
         cambio,
+        comprobante: p.comprobantes.length > 0,
         productos: p.items.reduce((suma, i) => suma + i.cantidad, 0),
       });
       flotilla = { texto, link: this.entregas.linkWhatsapp(texto) };
@@ -175,6 +178,7 @@ export class PanelService {
       formaPago: p.formaPago,
       pagaCon,
       cambio,
+      comprobantes: p.comprobantes.map((c) => ({ id: c.id, mime: c.mime, recibido: c.createdAt.toISOString() })),
       noAlcanza: p.formaPago === 'efectivo' && pagaCon !== null && pagaCon < total,
       entrega:
         p.tipoEntrega === 'domicilio'

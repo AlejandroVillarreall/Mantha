@@ -32,6 +32,9 @@ const mensajeSchema = z
         list_reply: z.object({ id: z.string(), title: z.string() }).optional(),
       })
       .optional(),
+    // Foto o archivo (p. ej. el comprobante de una transferencia): se descarga aparte con su id.
+    image: z.object({ id: z.string(), mime_type: z.string().optional() }).optional(),
+    document: z.object({ id: z.string(), mime_type: z.string().optional(), filename: z.string().optional() }).optional(),
     // Toque de un botón de plantilla (quick reply de un mensaje template)
     button: z.object({ payload: z.string().optional(), text: z.string() }).optional(),
   })

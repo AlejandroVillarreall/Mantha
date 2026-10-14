@@ -103,6 +103,8 @@
       width: 34px; height: 40px; border-radius: 4px; background: #e53935; color: #fff; font-size: 10px; font-weight: 700;
       display: grid; place-items: center; flex: none;
     }
+    .foto { padding: 3px 3px 20px; }
+    .foto img { display: block; max-width: min(240px, 100%); border-radius: 6px; }
     .documento strong { display: block; font-size: 14px; font-weight: 500; }
     .documento small { color: var(--texto-tenue); font-size: 12px; }
 
@@ -190,7 +192,9 @@
     <footer>
       <div class="caja">
         <textarea id="texto" rows="1" placeholder="Escribe un mensaje" autocomplete="off"></textarea>
+        <button class="icono" id="adjuntar" title="Enviar foto o PDF (p. ej. el comprobante de tu transferencia)">📎</button>
         <button class="icono" id="ubicacion" title="Enviar ubicación de prueba (Culiacán)">📍</button>
+        <input type="file" id="archivo" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>
       </div>
       <button class="enviar" id="enviar" title="Enviar">➤</button>
     </footer>
@@ -274,6 +278,20 @@
         div.innerHTML =
           '<div class="mapa">📍</div><p><a target="_blank" rel="noopener" href="https://maps.google.com/?q=' +
           latitud + ',' + longitud + '">Ubicación (' + latitud.toFixed(4) + ', ' + longitud.toFixed(4) + ')</a></p>';
+      } else if (m.archivo && m.archivo.miniatura) {
+        div.classList.add('foto');
+        const img = crear('img');
+        img.src = m.archivo.miniatura;
+        img.alt = m.archivo.nombre || 'Foto';
+        div.appendChild(img);
+      } else if (m.archivo) {
+        const doc = crear('div', 'documento');
+        doc.appendChild(crear('span', 'icono-pdf', 'PDF'));
+        const info = crear('span');
+        info.appendChild(crear('strong', '', m.archivo.nombre || 'Archivo'));
+        info.appendChild(crear('small', '', 'Documento'));
+        doc.appendChild(info);
+        div.appendChild(doc);
       } else if (r.tipo === 'documento') {
         const enlace = crear('a', 'documento');
         enlace.href = r.url;
@@ -326,6 +344,7 @@
       $('estado').textContent = valor ? 'escribiendo…' : 'en línea';
       $('enviar').disabled = valor;
       $('ubicacion').disabled = valor;
+      $('adjuntar').disabled = valor;
       mensajes.scrollTop = mensajes.scrollHeight;
     }
 
@@ -415,6 +434,57 @@
       const latitud = +(24.8 + (Math.random() - 0.5) * 0.04).toFixed(6);
       const longitud = +(-107.39 + (Math.random() - 0.5) * 0.04).toFixed(6);
       mandar({ tipo: 'ubicacion', latitud, longitud }, { ubicacion: { latitud, longitud } });
+    }
+
+    // ── Fotos y PDF (comprobante de transferencia) ──
+    const MAX_BYTES_ARCHIVO = 5 * 1024 * 1024;
+
+    function leerComoDataUrl(archivo) {
+      return new Promise((ok, falla) => {
+        const lector = new FileReader();
+        lector.onload = () => ok(lector.result);
+        lector.onerror = () => falla(lector.error);
+        lector.readAsDataURL(archivo);
+      });
+    }
+
+    // Reduce la foto (las del celular pesan varios MB) y la deja en JPEG.
+    async function reducirFoto(archivo, ladoMax, calidad) {
+      const img = new Image();
+      img.src = await leerComoDataUrl(archivo);
+      await img.decode();
+      const escala = Math.min(1, ladoMax / Math.max(img.naturalWidth, img.naturalHeight));
+      const lienzo = document.createElement('canvas');
+      lienzo.width = Math.round(img.naturalWidth * escala);
+      lienzo.height = Math.round(img.naturalHeight * escala);
+      const dibujo = lienzo.getContext('2d');
+      dibujo.fillStyle = '#fff'; // las capturas PNG con transparencia saldrían negras en JPEG
+      dibujo.fillRect(0, 0, lienzo.width, lienzo.height);
+      dibujo.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+      return lienzo.toDataURL('image/jpeg', calidad);
+    }
+
+    async function enviarArchivo(archivo) {
+      if (!archivo || ocupado) return;
+      try {
+        let mime, dataUrl, miniatura;
+        if (archivo.type === 'application/pdf') {
+          if (archivo.size > MAX_BYTES_ARCHIVO) return alert('El PDF pesa más de 5 MB.');
+          mime = archivo.type;
+          dataUrl = await leerComoDataUrl(archivo);
+        } else if (archivo.type.startsWith('image/')) {
+          mime = 'image/jpeg';
+          dataUrl = await reducirFoto(archivo, 1600, 0.85);
+          miniatura = await reducirFoto(archivo, 320, 0.7); // la que se guarda en el historial del navegador
+        } else {
+          return alert('Solo se pueden mandar fotos o PDF.');
+        }
+        const datos = dataUrl.slice(dataUrl.indexOf(',') + 1);
+        mandar({ tipo: 'archivo', mime, datos, nombre: archivo.name.slice(0, 200) }, { archivo: { nombre: archivo.name, miniatura } });
+      } catch (e) {
+        console.error(e);
+        alert('No se pudo leer el archivo.');
+      }
     }
 
     // ── Hoja inferior: listas para tocar y comandas ──
@@ -514,6 +584,12 @@
 
     $('enviar').addEventListener('click', enviarTexto);
     $('ubicacion').addEventListener('click', enviarUbicacion);
+    $('adjuntar').addEventListener('click', () => $('archivo').click());
+    $('archivo').addEventListener('change', (e) => {
+      const archivo = e.target.files[0];
+      e.target.value = ''; // para poder mandar el mismo archivo otra vez
+      enviarArchivo(archivo);
+    });
     $('reiniciar').addEventListener('click', reiniciar);
     $('comandas').addEventListener('click', verComandas);
     $('cerrarHoja').addEventListener('click', cerrarHoja);

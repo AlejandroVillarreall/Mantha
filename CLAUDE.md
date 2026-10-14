@@ -26,7 +26,8 @@
 - **Claude NUNCA calcula precios ni inventa productos.** Solo decide qué herramienta llamar. El código busca los productos
   con coincidencia aproximada, valida los extras y calcula subtotal, envío y total.
 - Herramientas: `mostrar_categorias`, `enviar_menu_completo`, `mostrar_productos`, `agregar_producto`, `quitar_producto`, `editar_producto`, `ver_carrito`,
-  `preguntar_con_botones`, `guardar_datos_cliente`, `confirmar_pedido`, `hablar_con_persona`.
+  `preguntar_con_botones`, `guardar_datos_cliente`, `enviar_datos_bancarios`, `confirmar_pedido`, `hablar_con_persona`.
+- Datos bancarios: los manda el código (nunca Claude) desde `restaurantes.datos_transferencia` (JSON del menú → `"transferencia"`).
 - Respuestas interactivas (`Respuesta` = texto | botones | lista) con los límites de WhatsApp (`LIMITES` en `src/nucleo/tipos.ts`).
   Los toques de navegación del menú (`menu:N`, `cat:<nombre>:N`) los resuelve el código sin llamar a Claude.
 - Núcleo independiente del canal: `procesarMensaje(restauranteId, clienteId, mensaje)`. Lo usan igual el chat de prueba y WhatsApp.
@@ -53,6 +54,7 @@ src/ia/                    IaService (loop de tool use con Claude), herramientas
 src/conversaciones/        estado.ts (carrito/datos/historial validados con Zod), guardar/reiniciar conversación
 src/pedidos/               resumen.ts (TODO el cálculo de dinero), PedidosService.crear (folio en transacción), comanda.ts (vista de cocina)
 src/entregas/              costo de envío, ubicación, destino, mensaje y link wa.me para la flotilla (aislado)
+src/pagos/                 PagosService: datos bancarios (texto) y comprobantes de transferencia (tabla comprobantes_pago, bytes)
 src/chat-prueba/           POST /api/chat-prueba/:slug/mensaje y /reiniciar, GET /comandas y /pendientes (avisos del panel)
 src/notificaciones/        Avisos al cliente por su canal (chat de prueba: bandeja en memoria; WhatsApp: Cloud API)
 src/panel/                 Panel de cocina: página /panel/:slug, API /api/panel/:slug (sesión HMAC en cookie, guard)
@@ -156,6 +158,20 @@ Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate d
   para confirmar que llegó, ver la tabla `MensajeProcesado`.
 
 **Después:** Fase 5 (Render). Idea pendiente que se le ofreció al usuario: pruebas automáticas de cálculos de dinero y carrito.
+
+### ✅ Mejoras para la demo — probadas por el usuario (14/10/2026)
+- **Pago por transferencia:** al elegir transferencia, el código manda los datos bancarios (demo: BanCoppel, "Crunchi Sushi",
+  cuenta 2343323, CLABE 137730000023433231 — **inventados, POR CONFIRMAR**) y pide el comprobante; al confirmar, repite el total a transferir.
+- **Comprobante:** mensaje nuevo `archivo` (foto JPEG/PNG/WebP o PDF, máx. 5 MB, base64). Se guarda en `comprobantes_pago`; si ya hay
+  pedido por transferencia (24 h) se liga y el código contesta sin Claude; si llega antes de confirmar, se liga al crear el pedido.
+  Chat: botón 📎 (reduce la foto a 1600 px). WhatsApp: `image`/`document` se descargan con la Graph API. Panel: "🧾 Ver comprobante"
+  o "⏳ Esperando comprobante"; comanda y mensaje de flotilla también lo indican. Límite JSON subido a 8 MB en `main.ts`.
+- Probado por API: pedido #7 (de prueba) con comprobante.
+- **Comandas impresas (ticket):** en el panel, botón "🖨️ Imprimir comanda" por pedido e interruptor "Imprimir solo" (imprime los
+  pedidos en curso que lleguen después de encenderlo; los ya impresos se recuerdan en localStorage). Ancho 80 mm (72 mm útiles) o
+  58 mm, se cambia con "🧻". El ticket se arma en el navegador (`ticket()` en `public/panel/index.html`) y se imprime con
+  `window.print()` + CSS `@media print`. Sin diálogo: Chrome con `--kiosk-printing` (guía en `docs/impresora-de-tickets.md`).
+  Más adelante: impresoras en la nube (Epson/Star CloudPRNT) para no necesitar computadora.
 
 ### Pendientes
 - **8 datos POR CONFIRMAR con el restaurante** (se ven en `/api/restaurantes/crunchi-sushi/menu/por-confirmar`):

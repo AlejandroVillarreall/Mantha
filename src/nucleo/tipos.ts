@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+/** Archivos que Mantha acepta (comprobantes de pago). */
+export const MIMES_ARCHIVO = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+export const MAX_BYTES_ARCHIVO = 5 * 1024 * 1024;
+
 /** Mensaje que llega de cualquier canal (chat de prueba o WhatsApp). */
 export const mensajeEntranteSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('texto'), texto: z.string().trim().min(1).max(2000) }),
@@ -12,6 +16,16 @@ export const mensajeEntranteSchema = z.discriminatedUnion('tipo', [
   }),
   /** El cliente tocó un botón o un renglón de una lista (en WhatsApp: mensaje "interactive"). */
   z.object({ tipo: z.literal('seleccion'), id: z.string().trim().min(1).max(256), titulo: z.string().trim().max(100) }),
+  /** Foto o PDF (p. ej. el comprobante de una transferencia), en base64. */
+  z.object({
+    tipo: z.literal('archivo'),
+    mime: z.enum(MIMES_ARCHIVO),
+    datos: z
+      .string()
+      .max(Math.ceil(MAX_BYTES_ARCHIVO / 3) * 4)
+      .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'datos en base64'),
+    nombre: z.string().trim().max(200).optional(),
+  }),
 ]);
 export type MensajeEntrante = z.infer<typeof mensajeEntranteSchema>;
 

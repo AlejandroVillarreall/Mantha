@@ -23,6 +23,8 @@ const DETALLE_PANEL = {
   entrega: true,
   sucursal: { select: { nombre: true } },
   conversacion: { select: { id: true, canal: true, clienteId: true } },
+  // Sin los bytes: el panel pide cada archivo aparte.
+  comprobantes: { select: { id: true, mime: true, createdAt: true }, orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.PedidoInclude;
 
 export type PedidoPanel = Prisma.PedidoGetPayload<{ include: typeof DETALLE_PANEL }>;
@@ -101,7 +103,7 @@ export class PedidosService {
     const restaurante = await this.prisma.restaurante.findUniqueOrThrow({ where: { id: restauranteId } });
     const pedidos = await this.prisma.pedido.findMany({
       where: { restauranteId, conversacion: { canal, clienteId } },
-      include: { items: true, entrega: true, sucursal: true },
+      include: { items: true, entrega: true, sucursal: true, _count: { select: { comprobantes: true } } },
       orderBy: { createdAt: 'desc' },
       take: limite,
     });
@@ -109,8 +111,11 @@ export class PedidosService {
     return pedidos.map((p) => ({ folio: p.folio, estado: p.estado, texto: textoComanda(p, restaurante.zonaHoraria, linkMaps) }));
   }
 
-  /** Crea el pedido con el siguiente folio del restaurante y estado "nuevo". Devuelve el folio. */
-  async crear(p: NuevoPedido): Promise<{ id: string; folio: number }> {
+  /**
+   * Crea el pedido con el siguiente folio del restaurante y estado "nuevo". Si paga por transferencia,
+   * se le ligan los comprobantes que el cliente mandó antes de confirmar. Devuelve el folio y cuántos comprobantes tiene.
+   */
+  async crear(p: NuevoPedido): Promise<{ id: string; folio: number; comprobantes: number }> {
     const { datos, resumen } = p;
     if (!datos.nombre || !datos.tipoEntrega || !datos.formaPago) {
       throw new Error('Pedido incompleto: faltan nombre, tipo de entrega o forma de pago');
@@ -167,7 +172,14 @@ export class PedidosService {
         },
         select: { id: true, folio: true },
       });
-      return pedido;
+      const { count: comprobantes } =
+        formaPago === 'transferencia'
+          ? await tx.comprobantePago.updateMany({
+              where: { conversacionId: p.conversacionId, pedidoId: null },
+              data: { pedidoId: pedido.id },
+            })
+          : { count: 0 };
+      return { ...pedido, comprobantes };
     });
   }
 }

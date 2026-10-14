@@ -8,6 +8,7 @@ import { ItemCarrito } from '../conversaciones/estado';
 import { EntregasService } from '../entregas/entregas.service';
 import { CategoriaCatalogo, ProductoCatalogo } from '../menu/catalogo';
 import { LIMITES, MensajeEntrante, recortar, Respuesta, RespuestaLista } from '../nucleo/tipos';
+import { PagosService } from '../pagos/pagos.service';
 import { PedidosService } from '../pedidos/pedidos.service';
 import { calcularResumen, firmarResumen, importeItem, Resumen, textoLineas, textoTotales } from '../pedidos/resumen';
 import { ContextoTurno } from './contexto';
@@ -61,6 +62,7 @@ const argumentos = {
     forma_pago: z.enum(['efectivo', 'transferencia']).optional(),
     paga_con: z.number().positive().max(100_000).optional(),
   }),
+  enviar_datos_bancarios: z.object({}),
   confirmar_pedido: z.object({}),
   hablar_con_persona: z.object({ motivo: z.string().trim().max(300).optional() }),
 } as const;
@@ -204,6 +206,13 @@ export const DEFINICIONES_HERRAMIENTAS: Anthropic.Tool[] = [
     },
   },
   {
+    name: 'enviar_datos_bancarios',
+    description:
+      'Le reenvía al cliente los datos bancarios del restaurante para pagar por transferencia. El sistema ya se los manda solo ' +
+      'cuando elige transferencia y al confirmar el pedido; úsala solo si los vuelve a pedir. Nunca escribas tú datos bancarios.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
     name: 'confirmar_pedido',
     description:
       'Crea el pedido. Solo úsala cuando el cliente ya vio el resumen (ver_carrito) y dijo que sí lo confirma.',
@@ -232,6 +241,7 @@ export class HerramientasService {
   constructor(
     private readonly entregas: EntregasService,
     private readonly pedidos: PedidosService,
+    private readonly pagos: PagosService,
   ) {}
 
   async ejecutar(ctx: ContextoTurno, nombre: string, entrada: unknown): Promise<Resultado> {
@@ -261,6 +271,8 @@ export class HerramientasService {
         return this.preguntarConBotones(ctx, a as z.infer<(typeof argumentos)['preguntar_con_botones']>);
       case 'guardar_datos_cliente':
         return this.guardarDatos(ctx, a as z.infer<(typeof argumentos)['guardar_datos_cliente']>);
+      case 'enviar_datos_bancarios':
+        return this.enviarDatosBancarios(ctx);
       case 'confirmar_pedido':
         return this.confirmarPedido(ctx);
       case 'hablar_con_persona':
@@ -788,6 +800,9 @@ export class HerramientasService {
     if (a.tipo_entrega) d.tipoEntrega = a.tipo_entrega;
     if (a.direccion) d.direccion = a.direccion;
     if (a.referencias) d.referencias = a.referencias;
+    // Recién eligió transferencia: el código le manda los datos bancarios (Claude no los escribe).
+    const datosBancariosEnviados =
+      a.forma_pago === 'transferencia' && d.formaPago !== 'transferencia' && this.mandarDatosBancarios(ctx);
     if (a.forma_pago) {
       d.formaPago = a.forma_pago;
       if (a.forma_pago === 'transferencia') d.pagaCon = undefined;
@@ -831,6 +846,9 @@ export class HerramientasService {
       total_actual: ctx.carrito.length ? formatearDinero(resumen.total) : undefined,
       cambio: resumen.cambio !== null ? formatearDinero(resumen.cambio) : undefined,
       faltan_para_confirmar: resumen.faltantes,
+      datos_bancarios: datosBancariosEnviados
+        ? 'El sistema ya le mandó los datos para transferir y le pidió el comprobante; no los repitas.'
+        : undefined,
       sugerencia: pedirUbicacion
         ? 'Pídele que comparta su ubicación de WhatsApp (📎 → Ubicación). Si no puede, que escriba su dirección con referencias.'
         : undefined,
@@ -853,7 +871,7 @@ export class HerramientasService {
       };
     }
 
-    const { folio } = await this.pedidos.crear({
+    const { folio, comprobantes } = await this.pedidos.crear({
       restauranteId: ctx.restaurante.id,
       sucursalId: ctx.sucursal.id,
       conversacionId: ctx.conversacionId,
@@ -868,11 +886,19 @@ export class HerramientasService {
       ctx.datos.tipoEntrega === 'domicilio'
         ? 'Te avisamos cuando vaya en camino 🛵'
         : `Te avisamos cuando esté listo para recoger en ${ctx.sucursal.nombre} 🏪`;
-    this.enviar(
-      ctx,
-      `✅ *¡Pedido confirmado!*\nFolio: *#${folio}*\nTotal: *${formatearDinero(resumen.total)}*\n\nYa lo estamos preparando. ${entrega}`,
-      `[Pedido confirmado con folio #${folio}]`,
-    );
+    const partes = [`✅ *¡Pedido confirmado!*\nFolio: *#${folio}*\nTotal: *${formatearDinero(resumen.total)}*`];
+    if (ctx.datos.formaPago === 'transferencia' && comprobantes === 0) {
+      const banco = this.pagos.datosTransferencia(ctx.restaurante);
+      partes.push(
+        banco ? this.pagos.textoDatosTransferencia(banco, resumen.total) : '💳 En un momento te compartimos los datos para transferir.',
+        '📸 Cuando transfieras, mándame aquí la captura o foto de tu comprobante para validar tu pago y pasar tu pedido a cocina.',
+        entrega,
+      );
+    } else {
+      if (comprobantes > 0) partes.push('🧾 Ya tengo tu comprobante; el equipo lo revisa en un momento.');
+      partes.push(`Ya lo estamos preparando. ${entrega}`);
+    }
+    this.enviar(ctx, partes.join('\n\n'), `[Pedido confirmado con folio #${folio}]`);
 
     // Carrito nuevo para el siguiente pedido; se conservan nombre y forma de entrega.
     ctx.carrito.splice(0, ctx.carrito.length);
@@ -880,6 +906,31 @@ export class HerramientasService {
     ctx.datos.pagaCon = undefined;
     ctx.datos.firmaResumen = undefined;
     return { ok: true, folio, nota: 'El cliente ya recibió la confirmación con folio y total. Despídete en una línea.' };
+  }
+
+  // ── Datos bancarios (transferencia) ──
+
+  /** Manda los datos para transferir y pide el comprobante. Devuelve false si el restaurante no tiene datos bancarios. */
+  private mandarDatosBancarios(ctx: ContextoTurno): boolean {
+    const banco = this.pagos.datosTransferencia(ctx.restaurante);
+    if (!banco) return false;
+    this.enviar(
+      ctx,
+      `${this.pagos.textoDatosTransferencia(banco)}\n\nAl confirmar tu pedido te digo el total exacto. ` +
+        'Cuando transfieras, mándame aquí la captura o foto de tu comprobante 🧾',
+      '[Se le mandaron los datos bancarios para transferir y se le pidió el comprobante]',
+    );
+    return true;
+  }
+
+  private enviarDatosBancarios(ctx: ContextoTurno): Resultado {
+    if (!this.mandarDatosBancarios(ctx)) {
+      return {
+        ok: false,
+        error: 'El restaurante no tiene datos bancarios registrados. Dile que el equipo se los comparte y usa hablar_con_persona.',
+      };
+    }
+    return { ok: true, enviado_al_cliente: true, nota: 'El cliente ya tiene los datos bancarios; no los repitas.' };
   }
 
   // ── hablar_con_persona ──

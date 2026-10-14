@@ -8,7 +8,9 @@ import { aCentavos, formatearDinero } from '../common/dinero';
  * La usan el chat de prueba y, en la fase 3, el panel de cocina.
  */
 
-export type PedidoConDetalle = Prisma.PedidoGetPayload<{ include: { items: true; entrega: true; sucursal: true } }>;
+export type PedidoConDetalle = Prisma.PedidoGetPayload<{
+  include: { items: true; entrega: true; sucursal: true; _count: { select: { comprobantes: true } } };
+}>;
 
 const opcionesSchema = z.array(z.object({ grupo: z.string(), opcion: z.string() }));
 const extrasSchema = z.array(z.object({ nombre: z.string() }));
@@ -49,7 +51,7 @@ export function textoComanda(pedido: PedidoConDetalle, zonaHoraria: string, link
 
   const pago =
     pedido.formaPago === 'transferencia'
-      ? 'Pago: transferencia'
+      ? `Pago: transferencia · ${pedido._count.comprobantes ? '🧾 comprobante recibido' : '⏳ esperando comprobante'}`
       : `Pago: efectivo${pedido.pagaCon ? `, paga con ${dinero(pedido.pagaCon)}` : ''}${pedido.cambio ? ` → cambio ${dinero(pedido.cambio)}` : ''}`;
 
   const linea = '──────────────';

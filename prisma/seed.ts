@@ -40,6 +40,17 @@ const menuSchema = z.object({
     whatsapp_actual: z.string().optional(),
     costo_envio_default: precio,
     fuente_menu: z.string().url().optional(),
+    // Datos para pagar por transferencia; Mantha se los manda al cliente cuando elige ese pago.
+    transferencia: z
+      .object({
+        banco: z.string().min(1),
+        titular: z.string().min(1),
+        clabe: z.string().regex(/^\d{18}$/, 'la CLABE lleva 18 dígitos').optional(),
+        cuenta: z.string().optional(),
+        tarjeta: z.string().optional(),
+        nota: z.string().optional(),
+      })
+      .optional(),
     nota: z.string().optional(),
   }),
   sucursales: z
@@ -157,6 +168,7 @@ async function seedRestaurante(menu: MenuJson) {
     whatsappNumeroVisible: r.whatsapp_actual ?? null,
     costoEnvioDefault: r.costo_envio_default,
     fuenteMenu: r.fuente_menu ?? null,
+    datosTransferencia: r.transferencia ?? Prisma.DbNull,
     notas: r.nota ?? null,
   };
   const existente = await prisma.restaurante.findUnique({ where: { slug: r.slug } });

@@ -30,6 +30,8 @@ model Restaurante {
   mensajeTiendaEnLinea  String?  @map("mensaje_tienda_en_linea")
   // Tienda en línea / menú con fotos (p. ej. OlaClick). Mantha comparte este link cuando piden el menú completo.
   fuenteMenu            String?  @map("fuente_menu")
+  // Datos para pagos por transferencia: { banco, titular, clabe?, cuenta?, tarjeta? }. Mantha los manda al cliente.
+  datosTransferencia    Json?    @map("datos_transferencia")
   notas                 String?
   activo                Boolean  @default(true)
   // Contador para folios consecutivos por restaurante
@@ -45,6 +47,7 @@ model Restaurante {
   conversaciones     Conversacion[]
   pedidos            Pedido[]
   mensajesProcesados MensajeProcesado[]
+  comprobantes       ComprobantePago[]
 
   @@map("restaurantes")
 }
@@ -226,8 +229,9 @@ model Conversacion {
   createdAt       DateTime           @default(now()) @map("created_at")
   updatedAt       DateTime           @updatedAt @map("updated_at")
 
-  restaurante Restaurante @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
-  pedidos     Pedido[]
+  restaurante  Restaurante       @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  pedidos      Pedido[]
+  comprobantes ComprobantePago[]
 
   @@unique([restauranteId, canal, clienteId])
   @@map("conversaciones")
@@ -274,11 +278,12 @@ model Pedido {
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
-  restaurante  Restaurante   @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
-  sucursal     Sucursal      @relation(fields: [sucursalId], references: [id])
-  conversacion Conversacion? @relation(fields: [conversacionId], references: [id], onDelete: SetNull)
+  restaurante  Restaurante       @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  sucursal     Sucursal          @relation(fields: [sucursalId], references: [id])
+  conversacion Conversacion?     @relation(fields: [conversacionId], references: [id], onDelete: SetNull)
   items        PedidoItem[]
   entrega      Entrega?
+  comprobantes ComprobantePago[]
 
   @@unique([restauranteId, folio])
   @@index([restauranteId, estado, createdAt])
@@ -337,4 +342,25 @@ model MensajeProcesado {
 
   @@index([createdAt])
   @@map("mensajes_procesados")
+}
+
+// Comprobante de transferencia que manda el cliente (foto, captura o PDF).
+// Si llega antes de confirmar, queda solo con la conversación y se liga al pedido al crearlo.
+model ComprobantePago {
+  id             String   @id @default(cuid())
+  restauranteId  String   @map("restaurante_id")
+  conversacionId String?  @map("conversacion_id")
+  pedidoId       String?  @map("pedido_id")
+  mime           String
+  nombreArchivo  String?  @map("nombre_archivo")
+  datos          Bytes
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  restaurante  Restaurante   @relation(fields: [restauranteId], references: [id], onDelete: Cascade)
+  conversacion Conversacion? @relation(fields: [conversacionId], references: [id], onDelete: SetNull)
+  pedido       Pedido?       @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@index([conversacionId, pedidoId])
+  @@index([pedidoId])
+  @@map("comprobantes_pago")
 }

@@ -21,6 +21,7 @@ import { EstadoPedido } from '@prisma/client';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { aCentavos } from '../common/dinero';
+import { PagosService } from '../pagos/pagos.service';
 import { DURACION_SESION_MS, PanelAuthService } from './panel-auth.service';
 import { nombreCookie, PanelGuard, RequestPanel } from './panel.guard';
 import { PanelService } from './panel.service';
@@ -53,6 +54,7 @@ export class PanelController {
   constructor(
     private readonly auth: PanelAuthService,
     private readonly panel: PanelService,
+    private readonly pagos: PagosService,
   ) {}
 
   @Post('entrar')
@@ -120,6 +122,25 @@ export class PanelController {
   @UseGuards(PanelGuard)
   flotilla(@Req() req: RequestPanel, @Param('id') id: string) {
     return this.panel.marcarEnviadoAFlotilla(req.restaurante!, id);
+  }
+
+  /** Foto o PDF del comprobante de transferencia (se abre en otra pestaña). */
+  @Get('pedidos/:id/comprobantes/:comprobanteId')
+  @UseGuards(PanelGuard)
+  async comprobante(
+    @Req() req: RequestPanel,
+    @Param('id') id: string,
+    @Param('comprobanteId') comprobanteId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const c = await this.pagos.archivo(req.restaurante!.id, id, comprobanteId);
+    res.set({
+      'Content-Type': c.mime,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Disposition': `inline; filename="${encodeURIComponent(c.nombreArchivo ?? `comprobante-${comprobanteId}`)}"`,
+    });
+    res.send(Buffer.from(c.datos));
   }
 }
 

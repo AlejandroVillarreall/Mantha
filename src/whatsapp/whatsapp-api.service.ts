@@ -42,6 +42,37 @@ export class WhatsappApiService {
     });
   }
 
+  /**
+   * Descarga una foto o archivo que mandó el cliente: primero se pide la URL del medio y luego el archivo
+   * (ambos con el token). Devuelve null si falla o pasa del tamaño máximo.
+   */
+  async descargarMedio(mediaId: string, maxBytes: number): Promise<{ mime: string; datos: Buffer } | null> {
+    const token = this.config.get('WHATSAPP_ACCESS_TOKEN', { infer: true });
+    if (!token) return null;
+    const version = this.config.get('WHATSAPP_API_VERSION', { infer: true });
+    const auth = { Authorization: `Bearer ${token}` };
+    try {
+      const info = await fetch(`https://graph.facebook.com/${version}/${encodeURIComponent(mediaId)}`, {
+        headers: auth,
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!info.ok) throw new Error(`info ${info.status}: ${(await info.text().catch(() => '')).slice(0, 300)}`);
+      const { url, mime_type, file_size } = (await info.json()) as { url?: string; mime_type?: string; file_size?: number };
+      if (!url || !mime_type) throw new Error('respuesta sin url o mime_type');
+      if (file_size !== undefined && file_size > maxBytes) {
+        this.logger.warn(`Archivo de ${file_size} bytes; pasa del máximo, no se descarga.`);
+        return null;
+      }
+      const archivo = await fetch(url, { headers: auth, signal: AbortSignal.timeout(30_000) });
+      if (!archivo.ok) throw new Error(`descarga ${archivo.status}`);
+      const datos = Buffer.from(await archivo.arrayBuffer());
+      return datos.length > maxBytes ? null : { mime: mime_type.split(';')[0]!.trim(), datos };
+    } catch (error) {
+      this.logger.error(`No se pudo descargar el archivo ${mediaId} de WhatsApp: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+  }
+
   private mensaje(r: Respuesta): Record<string, unknown> | null {
     switch (r.tipo) {
       case 'texto':

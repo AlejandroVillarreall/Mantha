@@ -48,7 +48,7 @@ export class EntregasService {
 
     const pago =
       d.formaPago === 'transferencia'
-        ? 'transferencia (ya pagado)'
+        ? `transferencia (${d.comprobante ? 'ya pagado, comprobante recibido' : '⚠️ falta comprobante'})`
         : [
             'efectivo',
             ...(d.pagaCon != null ? [`paga con ${formatearDinero(d.pagaCon)}`] : []),
@@ -87,6 +87,8 @@ export interface DatosFlotilla {
   formaPago: 'efectivo' | 'transferencia';
   pagaCon: Centavos | null;
   cambio: Centavos | null;
+  /** Si paga por transferencia: el cliente ya mandó su comprobante. */
+  comprobante: boolean;
   /** Piezas en total (suma de cantidades). */
   productos: number;
 }
