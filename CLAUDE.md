@@ -61,6 +61,8 @@ src/panel/                 Panel de cocina: página /panel/:slug, API /api/panel
 src/whatsapp/              Webhook GET/POST /webhook (firma, dedupe, 200 inmediato) y WhatsappApiService (Respuesta → Graph API)
 prisma/configurar-whatsapp.ts     npm run whatsapp:numero -- <slug> <phone_number_id> [número visible]
 prisma/cambiar-password-panel.ts  npm run panel:password -- <slug> <nueva>
+render.yaml                Blueprint de Render (fase 5)
+docs/                      despliegue-render.md, impresora-de-tickets.md
 public/chat/index.html     Chat web estilo WhatsApp servido en /chat
 public/panel/index.html    Panel de cocina
 ```
@@ -172,6 +174,15 @@ Para un cambio de esquema: editar `schema.prisma` y correr `npx prisma migrate d
   58 mm, se cambia con "🧻". El ticket se arma en el navegador (`ticket()` en `public/panel/index.html`) y se imprime con
   `window.print()` + CSS `@media print`. Sin diálogo: Chrome con `--kiosk-printing` (guía en `docs/impresora-de-tickets.md`).
   Más adelante: impresoras en la nube (Epson/Star CloudPRNT) para no necesitar computadora.
+
+### 🟡 Fase 5 — Render: configuración lista, falta el primer despliegue del usuario (14/10/2026)
+- `render.yaml` (Blueprint): web service Node, región oregon, plan free, `healthCheckPath: /health`, autoDeploy.
+  Build: `npm ci --include=dev && npm run render:build` (= `nest build` + `prisma migrate deploy`; el plan free no tiene pre-deploy).
+  Start: `npm start`. Secretos con `sync: false`; `PANEL_SESION_SECRETO` con `generateValue`; `CHAT_PRUEBA_HABILITADO=true` para demos.
+- `URL_PUBLICA` vacía → se usa `RENDER_EXTERNAL_URL` (en `validarEnv`). `engines.node` >= 22.
+- Probado en local en modo producción (puerto 3100): /health, /chat, /panel y el PDF del menú responden 200.
+- Guía paso a paso: `docs/despliegue-render.md` (plan free se duerme a los 15 min; UptimeRobot a /health lo evita).
+- Al terminar: poner la URL de Render en el webhook de Meta y dejar de usar el túnel.
 
 ### Pendientes
 - **8 datos POR CONFIRMAR con el restaurante** (se ven en `/api/restaurantes/crunchi-sushi/menu/por-confirmar`):

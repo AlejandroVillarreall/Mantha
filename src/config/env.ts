@@ -46,6 +46,9 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 export function validarEnv(config: Record<string, unknown>): Env {
+  // En Render, si no se puso URL_PUBLICA, se usa la dirección que Render le da al servicio (https://<nombre>.onrender.com).
+  const urlRender = config.RENDER_EXTERNAL_URL;
+  if (!config.URL_PUBLICA && typeof urlRender === 'string' && urlRender) config = { ...config, URL_PUBLICA: urlRender };
   const resultado = envSchema.safeParse(config);
   if (!resultado.success) {
     const errores = resultado.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`);

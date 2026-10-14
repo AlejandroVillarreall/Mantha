@@ -1,0 +1,48 @@
+# Blueprint de Render para Mantha (Render → New → Blueprint → este repositorio).
+# Las variables con "sync: false" se piden al crear el servicio (son secretas y no van en el repositorio).
+# Guía paso a paso: docs/despliegue-render.md
+services:
+  - type: web
+    name: mantha
+    runtime: node
+    region: oregon # la más cercana a Supabase us-west-2
+    plan: free
+    # Se instalan también las devDependencies (Nest CLI, TypeScript y Prisma CLI hacen falta para compilar y migrar).
+    # Las migraciones se aplican aquí porque el plan gratuito no tiene "pre-deploy command".
+    buildCommand: npm ci --include=dev && npm run render:build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Base de datos (Supabase): las mismas del .env
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      # Claude
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
+      - key: ANTHROPIC_EFFORT
+        value: medium
+      # Chat de prueba en /chat: encendido para las demos. Apágalo ("false") cuando el restaurante use WhatsApp de verdad.
+      - key: CHAT_PRUEBA_HABILITADO
+        value: "true"
+      - key: MANTHA_IGNORAR_HORARIO
+        value: "false"
+      # Firma de las sesiones del panel: Render genera un valor al azar.
+      - key: PANEL_SESION_SECRETO
+        generateValue: true
+      # WhatsApp Cloud API (se pueden dejar vacías hasta que Meta desbloquee la cuenta)
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_API_VERSION
+        value: v23.0
+      # URL_PUBLICA no hace falta: si está vacía se usa la dirección que da Render (RENDER_EXTERNAL_URL).
